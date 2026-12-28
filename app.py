@@ -6,6 +6,7 @@ import secrets
 from flask import Flask
 
 import activities
+from features.account_tools import register_account_tools
 from features.checkin.routes import register_checkin
 from features.coupons.routes import register_coupons
 from features.information import register_information
@@ -68,6 +69,7 @@ def create_app(*, enable_recharge=False, recharge_manager=None, recharge_schedul
     )
     coordinator = WorkspaceSessionCoordinator(app, unified, features, database, credential_cache, bindings=bindings)
     register_account_routes(app, coordinator)
+    register_account_tools(app, coordinator)
 
     # Stage 3: Domain registrations, mounted recharge sub-app, and platform plugin manager.
     coupon_uses = register_coupons(app, coordinator, database=database, credential_cache=credential_cache)

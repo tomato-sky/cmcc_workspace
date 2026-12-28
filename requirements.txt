@@ -7,3 +7,4 @@ mini-racer==0.14.1
 opencv-python-headless==4.12.0.88
 numpy==2.2.6
 imageio-ffmpeg==0.8.1
+pycryptodome==4.8.0  # cmcc12 cmcc_apptoken_sim autoLogin AES
