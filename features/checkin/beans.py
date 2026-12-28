@@ -166,6 +166,18 @@ def _task_support(item):
 # The current official catalog and stock preflight reserve amounts up to 100.
 STOCK_FLOOR = 100
 REDEEMED = {'UNUSED', 'USED'}
+# Official exchange page tabs (exchangePrizes-index.13292536.js, checked
+# 2026-12-13): 话费奖品 prizeType 1, 流量奖品 2, 话费充值券 3, 业务优惠券 4,
+# 实物奖品 6, 权益奖品 7. The list order below is the local display order.
+PRIZE_CATEGORIES = (
+    ('phone', '话费奖品', '1'),
+    ('physical', '实物奖品', '6'),
+    ('traffic', '流量奖品', '2'),
+    ('rights', '权益奖品', '7'),
+    ('biz_coupon', '业务优惠券', '4'),
+    ('recharge', '话费充值券', '3'),
+)
+PRIZE_CATEGORY_INDEX = {prize_type: (key, label) for key, label, prize_type in PRIZE_CATEGORIES}
 REDEMPTION_REJECTIONS = {
     '1': '该账号不在官方兑换范围内。',
     '2': '该奖品今天已兑完。',
@@ -212,13 +224,14 @@ def _catalog(client, session):
     stocks = {str(item['id']): item['stock'] for item in payload['prizeStocks']}
     prizes = []
     for item in payload['prizes']:
-        if str(item['prizeType']) != '1':
-            continue
+        category = PRIZE_CATEGORY_INDEX.get(str(item['prizeType']))
+        if category is None:
+            continue  # 未在官方兑换页分类中的奖品不展示，避免误标分类。
         prize_id = str(item['id'])
         status = item['status']
         cost = _amount(item['cost'])
+        stock = stocks.get(prize_id, item.get('stock'))
         if status == 'WITHOUT':
-            stock = stocks.get(prize_id)
             if now.hour < 8:
                 state = 'before_open'
             elif stock is None or Decimal(cost) <= 0:
@@ -235,10 +248,24 @@ def _catalog(client, session):
             state = 'redeemed'
         else:
             state = 'unknown'
-        prizes.append({'id': prize_id, 'name': item['name'], 'cost': cost, 'state': state})
+        prizes.append({
+            'id': prize_id, 'name': item['name'], 'cost': cost, 'state': state,
+            'category': category[0], 'category_label': category[1],
+            'prize_type': str(item['prizeType']),
+            'stock': int(stock) if stock is not None else None,
+            'subtitle': item.get('subTitle', ''),
+        })
+    categories = []
+    for key, label, prize_type in PRIZE_CATEGORIES:
+        rows = [row for row in prizes if row['category'] == key]
+        categories.append({
+            'key': key, 'label': label, 'prize_type': prize_type, 'total': len(rows),
+            'available': sum(1 for row in rows if row['state'] == 'available'),
+            'sold_out': sum(1 for row in rows if row['state'] == 'sold_out'),
+        })
     return {
         'balance': balance, 'earned': _amount(payload['totalFee']), 'spent': _amount(payload['exchangeFee']),
-        'server_time': now.isoformat(), 'prizes': prizes,
+        'server_time': now.isoformat(), 'prizes': prizes, 'categories': categories,
     }
 
 
@@ -377,13 +404,18 @@ class CheckinBeans:
         status['pending'] = bool(self.pending[login_id])
         return (status, raw_tasks) if include_raw else status
 
-    def run(self, login_id, *, kind=None, item_id=None, cost=None):
+    def run(self, login_id, *, kind=None, item_id=None, cost=None, refresh=False):
         client = self.scheduler.client_factory(lambda: self.scheduler.credentials(login_id))
         with client._session() as (session, snapshot), self._account_lock(login_id):
             if kind is not None and login_id in self.updating_logins:
                 raise CheckinError('当前账号正在更新合作方登录，请完成后再提交。','PARTNER_LOGIN_UPDATING',409)
             status = self._state(login_id, client, session)
             if kind is None:
+                if refresh:
+                    # 一次读取即覆盖全部奖品分类与库存，避免逐个分类重复请求。
+                    status['message'] = '已刷新 {} 类奖品与库存（共 {} 项）。'.format(
+                        len(status['categories']), len(status['prizes']))
+                    status['refreshed_at'] = status['server_time']
                 return status
             if kind == 'claim' and not status['tasks_available']:
                 raise CheckinError('官方任务列表暂不可用，请稍后再领取。', 'UPSTREAM_TASKS_UNAVAILABLE', 503)
