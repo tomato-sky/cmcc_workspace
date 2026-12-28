@@ -18,6 +18,7 @@ from features.coupons.device import APP_ID, DOMAIN, LID_COOKIE, LOCAL_ID_ALPHABE
 from workspace.http_transport import RequestException
 from workspace.accounts.storage import LoginStorageError
 from runtime_paths import VERSION
+from recharge.cmcc import APP_UA
 
 
 SERVER = 'https://yxfk.market.chinamobile.com:8081/mgt/decision-engine/udid/c1'
@@ -128,8 +129,9 @@ class RechargeDevices:
     def prepare(self, login_id, client):
         if not isinstance(login_id, str) or not login_id:
             raise ValueError('充值设备凭据必须绑定账号。')
-        user_agent = (f'LingxiWorkspace/{VERSION} (Python/{platform.python_version()}; '
-                      f'{platform.system()} {platform.release()})')
+        # Use the official APP WebView UA: the risk engine flags a Python
+        # client UA as a non-mobile environment (531022 on order submission).
+        user_agent = APP_UA
         with self._lock:
             generation = self._generation.get(login_id, 0)
             future = self._pending.get(login_id)
@@ -182,7 +184,7 @@ class RechargeDevices:
                                                       remote_status=-4)
                         record = {**record, 'lid': result['data'], 'lid_type': 1}
                         self._store(login_id, record, generation)
-                    descriptor = {'pro': -1, 'ua': user_agent, 'np': platform.system(),
+                    descriptor = {'pro': -1, 'ua': user_agent, 'np': 'Android',
                         'to': -int(datetime.now().astimezone().utcoffset().total_seconds() / 60)}
                     concurrency = os.cpu_count()
                     if concurrency is not None:

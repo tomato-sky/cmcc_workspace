@@ -279,24 +279,14 @@ class CouponRedemptionMixin:
                     try:
                         captcha_token = self.recharge_captcha.solve(operation.client,login_id=operation.login_id)
                     except RechargeCaptchaError as error:
-                        failed = {'state':'failed','code':error.code,'message':str(error),
-                                  'device_preparation':dict(operation.recharge_device)}
-                        self._close(operation);operation.result=failed
+                        # 自动图验被官方判 HIGH_RISK(4011) 时不再直接终止用券：丢掉本次自动结果，
+                        # 让后续下单走官方 531023 挑战，由界面用浏览器人工完成滑块。
                         logging.getLogger(__name__).warning('coupon_auto_captcha_failed %s',_json({
                             'account_tail':operation.user['number'][-4:],'code':error.code,
                             'remote_code':error.remote_code if isinstance(error.remote_code,(int,str))
                                 and re.fullmatch(r'[A-Za-z0-9_-]{1,32}',str(error.remote_code))else None}))
-                        with self.lock:
-                            updated=deepcopy(self.data)
-                            prior=updated.get(operation.key)
-                            attempts=list(prior.get('previous_attempts',[]))if prior else[]
-                            if prior:attempts.append({name:prior.get(name)for name in ('operation_id','state','result','created_at')})
-                            attempts=attempts[-MAX_PREVIOUS_ATTEMPTS:]
-                            updated[operation.key]={'state':'failed','operation_id':operation.id,'result':failed,
-                                'login_id':operation.login_id,'coupon_id':operation.coupon_id,'kind':'recharge',
-                                'coupon_name':_item(row)['name'],'created_at':_u().time.time(),'previous_attempts':attempts}
-                            self._save(updated)
-                        return dict(failed)
+                        operation.auto_captcha_attempted = False
+                        captcha_token = ''
             user = operation.user
             verified_sms = (operation.serial, sms_code)
             if operation.kind == 'exchange' and operation.requires_sms and operation.verified_sms != verified_sms:

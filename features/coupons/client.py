@@ -7,10 +7,10 @@ import base64
 from contextlib import contextmanager, nullcontext
 from datetime import datetime
 import hashlib
+import hmac
 import json
 import re
 import time
-from urllib.parse import urljoin, urlsplit
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import padding
@@ -29,6 +29,10 @@ SORTS = {'default': '2', 'recent': '0', 'oldest': '5', 'expiring': '1'}
 CBC_KEY = b'043AOQGK6ykklyZA'
 GCM_KEY = base64.b64decode('AXtET69BvHtbi8vItAcmPQ==')
 DEFAULT_NONCE = b'fxvNMYHTkgoB'
+WALLET_SCOPE = 'coupon-wallet:appsso2'
+INIT_PATH = '/i/v1/cust/initMessage'
+SIGN_SALT = 'B3A128FA'
+UID_PATTERN = re.compile(r'(?:^|;)\s*UID=(\w+)')
 
 __all__ = (
     'APP_TOKEN_PATH',
@@ -38,11 +42,44 @@ __all__ = (
     'CouponError',
     'ENTRY',
     'GCM_KEY',
+    'INIT_PATH',
     'ORIGIN',
     'RECHARGE_CARD_TYPES',
     'SHANGHAI',
     'SORTS',
+    'WALLET_SCOPE',
 )
+
+
+def _device_info(snapshot):
+    """appsso2 assertion deviceInfo: APP client envelope plus wallet fields."""
+    profile = snapshot.get('profile') or {}
+    device = {key: str(profile.get(key) or '') for key in
+              ('sb', 'sn', 'osType', 'packageName', 'imei', 'loginProvince', 'loginCity')}
+    try:
+        envelope = AppLoginSession.from_credentials(snapshot).envelope({}) or {}
+    except Exception:
+        envelope = {}
+    for key in ('sb', 'sn', 'packageName', 'imei'):
+        if envelope.get(key):
+            device[key] = str(envelope[key])
+    device['osType'] = 'android'
+    device['loginProvince'] = device['loginProvince'] or str(profile.get('provinceCode') or '')
+    device['loginCity'] = device['loginCity'] or str(profile.get('cityCode') or '')
+    android_id = str((snapshot.get('app_context') or {}).get('device_id') or '')[:16]
+    device['imei'] = device['imei'] or ('AndroidId:' + android_id + '0' if android_id else '')
+    return device
+
+
+def _assertion(snapshot):
+    """UID from the APP cookie, signed as B3A128FA + UID + B3A128FA (hmac-md5)."""
+    match = UID_PATTERN.search(str(snapshot.get('cookie') or ''))
+    if match is None:
+        raise CouponError('APP 凭据缺少卡券身份（UID），请从账号管理重新登录。', 'UID_MISSING', 409)
+    uid = match.group(1)
+    signed = SIGN_SALT + uid + SIGN_SALT
+    return {'UID': uid, 'sign': hmac.new(b'', signed.encode(), hashlib.md5).hexdigest(),
+            'deviceInfo': _device_info(snapshot)}
 
 
 def _cbc_encrypt(text):
@@ -173,45 +210,40 @@ class CouponClient:
             raise CouponError('卡券服务响应格式异常。', 'UPSTREAM_FORMAT')
         return value
 
-    def _authenticate(self,client,snapshot,current):
-        code, token, _ = fetch_big_net_token(self.app_factory(snapshot),
-            source_id='019020', url=self.entry, phone=snapshot['phone'])
-        if code == '410000':
-            error = CouponError('APP 会话已超时（410000），请重新验证账号。', 'APP_SESSION_EXPIRED', 401)
-            error.credential_revision = snapshot.get('credential_revision')
-            raise error
-        if code in ('400007', '420000'):
-            raise CouponError('APP 登录已过期，请在账号管理重新登录。', 'APP_LOGIN_REQUIRED', 401)
-        if code in ('000001','999996','999997'):
-            raise CouponError('官方卡券认证服务暂不可用（'+code+'），请查看官方公告后稍后重试。','UPSTREAM_UNAVAILABLE',503)
-        if code != '000000' or not token:
-            raise CouponError('APP 未返回卡券认证令牌，请校验共享账号后重试。', 'APP_TOKEN_FAILED')
+    def _init_message(self, client, snapshot, current):
+        """appsso2 wallet bootstrap: UID + signature + deviceInfo -> msgId.
+
+        Replaces the retired getBigNetToken + getArtifact2 exchange, which the
+        official service now answers with 000001 for APP cookies.
+        """
         current()
-        response = client.get(ORIGIN+'/i/v1/auth/getArtifact2', params={
-            'channelID': '12014', 'backUrl': self.entry, 'token': token,
-        }, timeout=(10, 25), allow_redirects=False)
-        for _ in range(8):
-            if response.status_code not in (301, 302, 303, 307, 308):
-                break
-            url = urljoin(str(response.url), response.headers.get('location', ''))
-            parts = urlsplit(url)
-            if parts.scheme != 'https' or parts.netloc not in ('touch.10086.cn', 'login.10086.cn'):
-                raise CouponError('卡券认证返回了不支持的跳转地址。', 'SSO_REDIRECT')
-            response = client.get(url, timeout=(10, 25), allow_redirects=False)
-        if response.status_code != 200:
-            raise CouponError('卡券认证暂未完成，请稍后重试。', 'SSO_FAILED')
+        assertion = _assertion(snapshot)
+        body = {'data': _cbc_encrypt(json.dumps(assertion, ensure_ascii=False, separators=(',', ':'))),
+                'channel': '12'}
+        try:
+            response = client.post(ORIGIN + INIT_PATH + '?' + str(int(time.time() * 1000)), json=body,
+                                   timeout=(10, 25), allow_redirects=False)
+        except requests.RequestsError as error:
+            raise CouponError('连接卡券服务失败，请稍后重试。', 'UPSTREAM_NETWORK') from error
+        data = _unpack(self._json(response))
+        msg_id = data.get('msgId')
+        if not isinstance(msg_id, str) or not msg_id:
+            raise CouponError('官方未返回卡券会话（msgId），请稍后重试。', 'WALLET_INIT_FAILED', 503)
+        return msg_id
+
+    def _authenticate(self, client, snapshot, current):
+        self._init_message(client, snapshot, current)
         return {}
 
-    def _identity(self,client,phone):
-        data = _unpack(self._json(client.get(ORIGIN+'/i/v1/auth/loginfo',timeout=(10,20),allow_redirects=False)))
-        if str(data.get('userType')) == '2':
-            raise CouponError('卡券账号尚未登录，请校验共享账号后重试。','COUPON_LOGIN_REQUIRED',401)
-        login = str(data.get('loginValue') or '')
-        number = login.replace('******',str(data.get('safeCode') or ''))
-        if number != phone:
-            raise CouponError('卡券认证返回的账号不一致，本次已停止。','ACCOUNT_MISMATCH',409)
-        return {'number':number,'login_type':'0' if str(data.get('userType')) == '4' else '1',
-                'province':str(data.get('provice') or ''),'msg_id':data.get('msgId') or ''}
+    def _identity(self, client, snapshot, current):
+        # The flow-specific msgId must be minted per call: it is not cacheable.
+        msg_id = self._init_message(client, snapshot, current)
+        profile = snapshot.get('profile') or {}
+        carrier = str(profile.get('carrierOperator') or '002')
+        return {'number': str(snapshot['phone']),
+                'login_type': '3' if carrier != '002' else '0',
+                'province': str(profile.get('provinceCode') or ''),
+                'msg_id': msg_id}
 
     @contextmanager
     def _session(self, *, recover_login=True):
@@ -246,13 +278,12 @@ class CouponClient:
             if self.credential_cache is None:
                 authenticate()
             else:
-                self.credential_cache.connect('coupon-wallet:12014',snapshot,client,authenticate,
-                    expiry_excluded_cookies=('stc-rrt-token',))
+                self.credential_cache.connect(WALLET_SCOPE,snapshot,client,authenticate)
             # loginfo supplies a fresh flow-specific msgId. It must not be
             # cached along with the reusable wallet login cookies.
             for attempt in range(2):
                 try:
-                    identity = self._identity(client,snapshot['phone'])
+                    identity = self._identity(client,snapshot,current)
                     break
                 except CouponError as error:
                     if error.code != 'COUPON_LOGIN_REQUIRED' or not recover_login or self.credential_cache is None or attempt or not self.credential_cache.recover(client):raise
@@ -312,7 +343,7 @@ class CouponClient:
                         # Re-authentication also replaces the flow-specific msgId.
                         # Never replay a query encrypted with the old wallet's msgId.
                         current()
-                        user = self._identity(client,number)
+                        user = self._identity(client,self.credentials_provider(),current)
                         continue
                     self.credential_cache.invalidate(client)
                     raise

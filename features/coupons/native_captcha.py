@@ -23,6 +23,7 @@ from features.coupons.device import APP_ID,DOMAIN,TOKEN_COOKIE,_cookie_value
 from workspace.http_transport import RequestException,requests
 from features.coupons.recharge_device import RechargeDeviceError
 from runtime_paths import VERSION
+from recharge.cmcc import APP_UA
 import platform
 
 
@@ -219,8 +220,9 @@ class RechargeCaptcha:
             and c.path=='/i'and c.secure and(c.expires is None or c.expires>self.clock())and _cookie_value(c.value)),None)
         if cookie is None:raise RechargeCaptchaError('设备验证尚未就绪，请稍后重试。','CAPTCHA_DEVICE_REQUIRED')
         device=cookie.value;headers=client.headers
-        client.headers={'User-Agent':f'LingxiWorkspace/{VERSION} (Python/{platform.python_version()}; {platform.system()} {platform.release()})',
-            'Accept':'application/json, text/plain, */*'}
+        # The captcha gateway scores the client UA; a Python UA is HIGH_RISK(4011).
+        client.headers={'User-Agent':APP_UA,
+            'Accept':'application/json, text/plain, */*','Accept-Language':'zh-CN,zh;q=0.9'}
         try:
             params={'w':300,'h':150,'s':50,'sid':'','ak':app_id,'c':device,'jsv':'v1.4.0(104)',
                 'aid':f'zw-{int(self.clock()*1000)}-{secrets.randbelow(100000000)}-0',

@@ -3,12 +3,39 @@ from copy import deepcopy
 import hashlib
 import logging
 import re
+import time
 from threading import RLock
 from urllib.parse import urlsplit
 
 from features.coupons.alipay import CouponAlipayError
 from features.coupons.native_captcha import RechargeCaptchaError
 from ._common import CouponError, CouponUseError, _json, _money
+from workspace.http_transport import requests
+
+_PUBLIC_IP = {'value': '', 'at': 0.0}
+
+
+def _private_ip(value):
+    return (value.startswith(('10.', '192.168.'))
+            or any(value.startswith('172.%d.' % n) for n in range(16, 32))
+            or value.startswith('100.') or value in ('127.0.0.1', ''))
+
+
+def _public_ip():
+    """The pay gateway scores ipAddress against the real client address; a
+    container bridge IP reads as a mismatched transaction environment (CV3)."""
+    if _PUBLIC_IP['value'] and time.time() - _PUBLIC_IP['at'] < 3600:
+        return _PUBLIC_IP['value']
+    for url in ('https://ipinfo.io/ip', 'https://api.ipify.org'):
+        try:
+            response = requests.get(url, timeout=(4, 8))
+            text = response.text.strip()
+        except Exception:
+            continue
+        if re.fullmatch(r'\d{1,3}(?:\.\d{1,3}){3}', text):
+            _PUBLIC_IP.update(value=text, at=time.time())
+            return text
+    return ''
 
 
 def _u():
@@ -310,6 +337,8 @@ class CouponOrdersMixin:
             with sock.socket(sock.AF_INET, sock.SOCK_DGRAM) as route:
                 route.connect(('pay.shop.10086.cn', 443))
                 local_ip = route.getsockname()[0]
+            if _private_ip(local_ip):
+                local_ip = _public_ip() or local_ip
             options = {'verify_key': captcha_token, 'verified_quote': challenge['quote']} if captcha_token else {}
             payment = client.get_payment(order_id, expected_amount=str(expected), ip_address=local_ip, **options)
         except OSError as error:
