@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "version": "1.0.0",
+  "id": "lingxi-auto",
+  "title": "灵犀口令·猜口令+抢红包",
+  "home": "/lingxi-auto",
+  "module": "activities.lingxi_auto.plugin",
+  "temporary": false,
+  "navigation": "main"
+}
