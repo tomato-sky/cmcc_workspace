@@ -15,6 +15,7 @@ import { WorkspaceShell } from '../../shell/WorkspaceShell';
 import { PlatformAccessTab, usePlatformAccess } from './PlatformAccessTab';
 import { PlatformFeaturesTab } from './PlatformFeaturesTab';
 import { PlatformNetworkTab } from './PlatformNetworkTab';
+import { PlatformLedgerTab } from './PlatformLedgerTab';
 import { PlatformNotifyTab } from './PlatformNotifyTab';
 import { PlatformUpdatesTab, usePlatformUpdates } from './PlatformUpdatesTab';
 import { usePlatformNetwork } from './usePlatformNetwork';
@@ -199,6 +200,12 @@ export function PlatformsPage() {
                 icon: <NotificationOutlined />,
                 label: '推送通知',
                 children: <PlatformNotifyTab />,
+              },
+              {
+                key: 'ledger',
+                icon: <NotificationOutlined />,
+                label: '到账台账',
+                children: <PlatformLedgerTab />,
               },
               {
                 key: 'updates',

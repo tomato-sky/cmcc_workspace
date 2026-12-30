@@ -306,8 +306,9 @@ def plan_auto_exchange(prizes, balance):
 class CheckinBeans:
     def __init__(self, scheduler, storage, query=None, video_factory=None, cloud_factory=None,
                  migu_factory=None, baidu_map_factory=None, taobao_factory=None, cainiao_factory=None,
-                 executor=None, notify=None):
+                 executor=None, notify=None, ledger=None):
         self.notify = notify
+        self.ledger = ledger
         self.scheduler, self.storage = scheduler, storage
         self.query = query
         self.video_factory = video_factory
@@ -519,6 +520,16 @@ class CheckinBeans:
                 'redeemed': '已确认兑换，请到「我的卡券」查看。',
                 'processing': '官方正在处理兑换，请稍后刷新核对。',
             }.get(state, '已提交，正在等待官方结果。请刷新查询。')
+            if self.ledger is not None and state in ('claimed', 'redeemed', 'processing'):
+                if is_claim:
+                    self.ledger.record(login_id, 'AI豆任务', selected['name'],
+                                       amount=selected.get('reward'), unit='AI豆',
+                                       category='beans')
+                else:
+                    self.ledger.record(
+                        login_id, 'AI豆兑换', selected['name'],
+                        amount=prize_face_value(selected['name']), unit='元',
+                        category='phone_coupon' if selected.get('category') == 'phone' else '')
             return {**status, 'message': message}
 
     def task_status(self):
@@ -608,10 +619,8 @@ class CheckinBeans:
                 if self.notify is not None:
                     self.notify.record_event(login_id, 'AI豆自动兑换',
                                              f"已兑 {pick['name']}（{pick['cost']} AI 豆）")
-                if getattr(self, 'ledger', None) is not None:
-                    self.ledger.record(login_id, 'AI豆兑换', pick['name'],
-                                       amount=prize_face_value(pick['name']),
-                                       unit='元', category='phone_coupon')
+                # Ledger entry is recorded inside run() on confirmed redeem,
+                # so manual and automatic exchanges share one埋点.
             else:
                 message = f'已达单次自动兑换上限 {AUTO_EXCHANGE_MAX_PER_RUN} 张。'
         except CheckinError as error:
@@ -844,6 +853,10 @@ class CheckinBeans:
                             raise CheckinError('官方未确认领豆结果，请刷新查询。', code, 409, uncertain=True)
                         self._save(login_id, {})
                         claimed_ids.append(task_id)
+                        if self.ledger is not None:
+                            self.ledger.record(login_id, 'AI豆任务', item['taskName'],
+                                               amount=item.get('awardNum'), unit='AI豆',
+                                               category='beans')
                         if task_id in self.data.get(login_id, {}).get('awaiting_awards', {}):
                             remaining = {key: value for key, value in self.data[login_id]['awaiting_awards'].items() if key != task_id}
                             self._record(login_id, awaiting_awards=remaining)

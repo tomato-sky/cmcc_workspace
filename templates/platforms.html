@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>平台管理 · 本地工具台</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/platforms.css"><link rel="stylesheet" href="/static/access.css"><script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/access.js" defer></script><script src="/static/platforms.js" defer></script><script src="/static/notify.js" defer></script>  <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>平台管理 · 本地工具台</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/platforms.css"><link rel="stylesheet" href="/static/access.css"><script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/access.js" defer></script><script src="/static/platforms.js" defer></script><script src="/static/notify.js" defer></script><script src="/static/ledger.js" defer></script>  <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
   <script src="/static/mobile.js?v=mobile-1" defer></script>
   {% include 'theme_head.html' %}
 </head>
@@ -28,6 +28,11 @@
     </div>
     <label class="network-port-field" for="notify-report-time"><span><strong>战报时间</strong><small>北京时间 HH:MM</small></span><input id="notify-report-time" type="text" placeholder="21:30" maxlength="5"></label>
     <div class="network-settings-actions"><button id="notify-save-time" class="secondary" type="button">保存时间</button><button id="notify-test" class="secondary" type="button">发送测试推送</button><button id="notify-report" class="secondary" type="button">立即发送今日战报</button></div>
+  </section>
+  <section id="ledger-settings" class="platforms-panel" aria-label="到账台账">
+    <div class="platforms-panel-heading"><h2>到账台账</h2><p id="ledger-summary">正在读取台账…</p></div>
+    <div class="network-settings-actions"><input id="ledger-month" type="text" placeholder="2026-12" maxlength="7" aria-label="台账月份"><button id="ledger-refresh" class="secondary" type="button">查询</button></div>
+    <ul id="ledger-list"></ul>
   </section>
   <section class="platforms-panel network-settings" aria-labelledby="network-title">
     <div class="platforms-panel-heading"><h2 id="network-title">网络监听</h2><p id="network-description">正在读取监听状态…</p></div>
