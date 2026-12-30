@@ -62,12 +62,23 @@ class DailyCallScheduler:
             try:
                 saved = storage.load_activity_data(SCOPE)
                 if saved is not None:
-                    if not isinstance(saved, dict) or any(not isinstance(saved.get(key), dict)
-                            for key in ('settings', 'campaign', 'observations', 'attempts', 'records')):
+                    if not isinstance(saved, dict):
                         raise LoginStorageError('APP打电话领话费数据格式无效，已保留原数据库。')
-                    settings_value(saved['settings'])
-                    saved.setdefault('pages', {})
-                    self.data = saved
+                    # 旧数据卷兼容：缺字段/旧形状逐项补默认值，不因升级把页面打成 500。
+                    merged = deepcopy(self.data)
+                    for key, kinds in (('observations', dict), ('attempts', dict),
+                                       ('records', list), ('pages', dict)):
+                        if isinstance(saved.get(key), dict):
+                            merged[key] = {owner: value for owner, value in saved[key].items()
+                                           if isinstance(value, kinds)}
+                    if isinstance(saved.get('campaign'), dict):
+                        merged['campaign'] = {**DEFAULT_CAMPAIGN, **saved['campaign']}
+                    if isinstance(saved.get('settings'), dict):
+                        merged['settings'] = settings_value(
+                            {**DEFAULT_SETTINGS, **saved['settings']})
+                    if isinstance(saved.get('config_check_after'), str):
+                        merged['config_check_after'] = saved['config_check_after']
+                    self.data = merged
                 known = {account['id'] for account in self.accounts()}
                 updated = deepcopy(self.data)
                 if not accounts_load_error(self.accounts):
@@ -75,7 +86,7 @@ class DailyCallScheduler:
                         updated[key] = {owner: value for owner, value in updated[key].items() if owner in known}
                 for days in updated['attempts'].values():
                     for attempt in days.values():
-                        if attempt.get('state') == 'running':
+                        if isinstance(attempt, dict) and attempt.get('state') == 'running':
                             attempt.update(state='uncertain' if attempt.get('submitted') else 'failed',
                                            uncertain=bool(attempt.get('submitted')),
                                            message='上次执行中断，将先核对今日任务记录，不自动重复提交。')
@@ -132,7 +143,13 @@ class DailyCallScheduler:
         with self.lock:
             campaign = deepcopy(self.data['campaign'])
         now = self.now()
-        start, end = datetime.fromisoformat(campaign['start_at']), datetime.fromisoformat(campaign['end_at'])
+        try:
+            start = datetime.fromisoformat(campaign['start_at'])
+            end = datetime.fromisoformat(campaign['end_at'])
+        except (KeyError, TypeError, ValueError):
+            campaign = {**DEFAULT_CAMPAIGN, **campaign}
+            start = datetime.fromisoformat(DEFAULT_CAMPAIGN['start_at'])
+            end = datetime.fromisoformat(DEFAULT_CAMPAIGN['end_at'])
         ended = now >= end
         return {**campaign, 'active': start <= now < end, 'ended': ended, 'server_time': now.isoformat()}
 

@@ -37,6 +37,7 @@ export default defineConfig({
         recharge: resolve(rootDir, 'src/entries/recharge.tsx'),
         access: resolve(rootDir, 'src/entries/access.tsx'),
         'feature-disabled': resolve(rootDir, 'src/entries/feature-disabled.tsx'),
+        'daily-call': resolve(rootDir, 'src/entries/daily-call.tsx'),
       },
       output: {
         manualChunks(id) {

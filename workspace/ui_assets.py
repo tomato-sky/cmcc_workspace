@@ -33,6 +33,7 @@ ROUTES: dict[str, str] = {
     'recharge': 'src/entries/recharge.tsx',
     'access': 'src/entries/access.tsx',
     'feature-disabled': 'src/entries/feature-disabled.tsx',
+    'daily-call': 'src/entries/daily-call.tsx',
 }
 
 DEFAULT_ENABLED_ROUTES = frozenset((
