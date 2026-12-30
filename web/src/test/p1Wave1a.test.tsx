@@ -736,8 +736,9 @@ describe('P1 Wave 1A regressions (R-H01, R-H02, R-H05)', () => {
 
     await waitFor(() => expect(counts.platforms).toBe(basePlatforms + 1));
     await waitFor(() => expect(counts.features).toBeGreaterThanOrEqual(baseFeatures + 1));
-    const table = document.querySelector<HTMLElement>('.ant-table')!;
-    await waitFor(() => expect(within(table).queryByText('功能乙')).not.toBeInTheDocument());
+    // 手机宽度下功能表渲染为卡片列表，不再假设存在 .ant-table（弹窗标题仍含功能乙）
+    const featureList = screen.getByRole('list', { name: '功能与活动包' });
+    await waitFor(() => expect(within(featureList).queryByText('功能乙')).not.toBeInTheDocument());
     expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByText('活动已永久移除。')).toBeInTheDocument();
   });

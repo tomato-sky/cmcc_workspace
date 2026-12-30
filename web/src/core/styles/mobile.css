@@ -527,6 +527,211 @@
     flex-wrap: wrap;
   }
 
+  /* ---- 表格转卡片（平台管理功能表/台账表，手机宽度真实卡片渲染） ---- */
+  .workspace-ui .ws-mobile-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .workspace-ui .ws-mobile-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px solid var(--ws-line);
+    background: var(--ws-paper);
+    box-shadow: var(--ws-shadow-sm);
+    color: var(--ws-text);
+  }
+
+  .workspace-ui .ws-mobile-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .workspace-ui .ws-mobile-card-head .ant-tag {
+    flex-shrink: 0;
+    margin-inline-end: 0;
+  }
+
+  /* 元信息两列分组行：标签在上、值在下，开关/排序按钮命中区 >=44px */
+  .workspace-ui .ws-mobile-card-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--ws-line);
+  }
+
+  .workspace-ui .ws-mobile-card-meta-item {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .workspace-ui .ws-mobile-card-meta-item dt {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ws-muted);
+  }
+
+  .workspace-ui .ws-mobile-card-meta-item dd {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--ws-ink);
+    overflow-wrap: anywhere;
+  }
+
+  .workspace-ui .ws-mobile-card-meta-item .ant-space {
+    flex-wrap: nowrap;
+  }
+
+  /* 卡片底部操作等分整行，链接按钮做成浅底大触控块 */
+  .workspace-ui .ws-mobile-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ws-line);
+  }
+
+  .workspace-ui .ws-mobile-card-actions .ant-btn {
+    flex: 1 1 0;
+    min-block-size: 44px;
+    padding-inline: 12px !important;
+    border-radius: 12px;
+    background: var(--theme-raised);
+    white-space: nowrap;
+  }
+
+  .workspace-ui .ws-mobile-card-actions .ant-btn-dangerous {
+    background: var(--ws-danger-bg);
+  }
+
+  /* ---- 平台管理：概览、页签卡、工具行与各设置页签 ---- */
+  .workspace-ui .ws-platform-stat {
+    min-block-size: 60px;
+    border-radius: 16px;
+  }
+
+  .workspace-ui .ws-platforms-card > .ant-card-body {
+    padding: 12px 14px 16px;
+  }
+
+  .workspace-ui .ws-platforms-card .ant-tabs-tab {
+    padding-inline: 2px;
+    white-space: nowrap;
+  }
+
+  .workspace-ui .ws-platform-features-toolbar {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .workspace-ui .ws-platform-features-actions {
+    display: flex;
+    width: 100%;
+  }
+
+  .workspace-ui .ws-platform-features-actions .ant-space-item {
+    flex: 1 1 0;
+  }
+
+  .workspace-ui .ws-platform-features-actions .ant-btn {
+    width: 100%;
+    white-space: nowrap;
+  }
+
+  .workspace-ui .ws-platform-signature {
+    border-radius: 14px !important;
+    padding: 14px !important;
+  }
+
+  /* 台账：月份输入与查询同行，汇总收成浅底分组块 */
+  .workspace-ui .ws-ledger-toolbar {
+    display: flex;
+    width: 100%;
+  }
+
+  .workspace-ui .ws-ledger-toolbar .ant-space-item:first-child {
+    flex: 1 1 auto;
+  }
+
+  .workspace-ui .ws-ledger-month {
+    width: 100%;
+  }
+
+  .workspace-ui .ws-ledger-summary {
+    flex-direction: column;
+    gap: 6px !important;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--theme-raised);
+  }
+
+  /* 推送通知：渠道行与开关行做成分组卡，操作按钮等分换行 */
+  .workspace-ui .ws-notify-channels {
+    gap: 0 !important;
+    border: 1px solid var(--ws-line);
+    border-radius: 16px;
+    background: var(--ws-paper);
+    overflow: hidden;
+  }
+
+  .workspace-ui .ws-notify-channels > * {
+    min-block-size: 52px;
+    padding: 8px 14px;
+  }
+
+  .workspace-ui .ws-notify-channels > * + * {
+    border-top: 1px solid var(--ws-line);
+  }
+
+  .workspace-ui .ws-notify-switch-row,
+  .workspace-ui .ws-notify-report-row {
+    padding: 12px 14px;
+    border: 1px solid var(--ws-line);
+    border-radius: 16px;
+    background: var(--ws-paper);
+  }
+
+  .workspace-ui .ws-notify-report-controls {
+    display: flex;
+    width: 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .workspace-ui .ws-notify-report-controls .ant-space-item:first-child {
+    flex: 1 1 auto;
+  }
+
+  .workspace-ui .ws-notify-report-time {
+    width: 100%;
+  }
+
+  .workspace-ui .ws-notify-actions {
+    display: flex;
+    width: 100%;
+  }
+
+  .workspace-ui .ws-notify-actions .ant-space-item {
+    flex: 1 1 40%;
+  }
+
+  .workspace-ui .ws-notify-actions .ant-btn {
+    width: 100%;
+    white-space: nowrap;
+  }
+
   /* ---- 弹窗/气泡：贴边卡片式，按钮等宽大触控 ---- */
   .workspace-ui .ant-modal {
     max-width: calc(100vw - 24px);

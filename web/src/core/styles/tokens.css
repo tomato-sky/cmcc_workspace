@@ -2767,6 +2767,14 @@ html[data-theme="dark"] {
     top: 76px;
   }
 
+  .ws-ledger-month {
+    width: 110px;
+  }
+
+  .ws-notify-report-time {
+    width: 90px;
+  }
+
   .ws-acct-pool-search {
     width: 164px;
   }

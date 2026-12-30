@@ -165,7 +165,7 @@ export function PlatformsPage() {
           </div>
         </div>
 
-        <Card size="small">
+        <Card className="ws-platforms-card" size="small">
           <Tabs
             activeKey={activeTab}
             onChange={(key) => {

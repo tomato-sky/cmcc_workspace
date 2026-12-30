@@ -104,7 +104,7 @@ export function PlatformNotifyTab() {
       {error && <Alert type="error" showIcon message={error} />}
       {message && <Alert type="success" showIcon message={message} />}
       <Alert type="info" showIcon message={status.config_hint} />
-      <Flex vertical gap={8}>
+      <Flex className="ws-notify-channels" vertical gap={8}>
         {channelRows.map(([key, hint, note]) => (
           <Flex key={key} justify="space-between" align="center" wrap gap={8}>
             <Space>
@@ -121,7 +121,7 @@ export function PlatformNotifyTab() {
           </Flex>
         ))}
       </Flex>
-      <Flex justify="space-between" align="center">
+      <Flex className="ws-notify-switch-row" justify="space-between" align="center" gap={12}>
         <Flex vertical>
           <Text strong>启用推送</Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
@@ -134,7 +134,7 @@ export function PlatformNotifyTab() {
           onChange={(checked) => void save({ enabled: checked })}
         />
       </Flex>
-      <Flex justify="space-between" align="center" wrap gap={8}>
+      <Flex className="ws-notify-report-row" justify="space-between" align="center" wrap gap={8}>
         <Flex vertical>
           <Text strong>每日战报</Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
@@ -143,12 +143,12 @@ export function PlatformNotifyTab() {
             {status.last_result ? ` · ${status.last_result}` : ''}
           </Text>
         </Flex>
-        <Space>
+        <Space className="ws-notify-report-controls">
           <Input
+            className="ws-notify-report-time"
             value={reportTime}
             onChange={(event) => setReportTime(event.target.value)}
             placeholder="21:30"
-            style={{ width: 90 }}
             aria-label="战报时间"
           />
           <Button disabled={busy} onClick={() => void save({ report_time: reportTime })}>
@@ -161,7 +161,7 @@ export function PlatformNotifyTab() {
           />
         </Space>
       </Flex>
-      <Space>
+      <Space className="ws-notify-actions" wrap>
         <Button
           type="primary"
           disabled={busy || status.channels.length === 0}
