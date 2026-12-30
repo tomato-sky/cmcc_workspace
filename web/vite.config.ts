@@ -38,6 +38,7 @@ export default defineConfig({
         access: resolve(rootDir, 'src/entries/access.tsx'),
         'feature-disabled': resolve(rootDir, 'src/entries/feature-disabled.tsx'),
         'daily-call': resolve(rootDir, 'src/entries/daily-call.tsx'),
+        'lingxi-auto': resolve(rootDir, 'src/entries/lingxi-auto.tsx'),
       },
       output: {
         manualChunks(id) {

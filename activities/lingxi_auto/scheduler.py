@@ -224,6 +224,23 @@ class KoulingScheduler:
                     if any(not isinstance(saved.get(k), dict) for k in self.data):
                         raise ValueError('灵犀口令红包记录格式无效，已保留原数据。')
                     saved['settings'] = _normalize_settings(saved.get('settings'))
+                    # 旧数据卷的嵌套旧形状（字符串口令/记录等）在入口归一化，
+                    # 否则 status 汇总对 str 调 .get 会让页面接口 500。
+                    for key in ('observations', 'saved_words', 'pending',
+                                'automatic', 'prefetch', 'route_tags'):
+                        saved[key] = {lid: value for lid, value in saved[key].items()
+                                      if isinstance(value, dict)}
+                    saved['records'] = {
+                        lid: [row for row in rows if isinstance(row, dict)]
+                        for lid, rows in saved['records'].items()
+                        if isinstance(rows, list)
+                    }
+                    campaign = saved['campaign']
+                    saved['campaign'] = {
+                        **DEFAULT_CAMPAIGN,
+                        **{key: value for key, value in campaign.items()
+                           if isinstance(value, str)},
+                    }
                     self.data = saved
             except (LoginStorageError, ValueError) as error:
                 self.load_error = self.warning = str(error)

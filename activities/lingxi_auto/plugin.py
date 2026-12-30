@@ -127,10 +127,7 @@ class Controller:
             scoped,
             lingxi_token_invalidate=invalidate_lingxi_token,
         )
-        self.guess = GuessScheduler(
-            app, cred_provider, account_list,
-            state_path="/data/lingxi_auto_guess.json",
-        )
+        self.guess = GuessScheduler(app, cred_provider, account_list)
         self.guess.kouling = self.kouling
         self.scheduler = _CombinedScheduler(self.guess, self.kouling)
 

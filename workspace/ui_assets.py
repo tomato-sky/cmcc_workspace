@@ -34,6 +34,7 @@ ROUTES: dict[str, str] = {
     'access': 'src/entries/access.tsx',
     'feature-disabled': 'src/entries/feature-disabled.tsx',
     'daily-call': 'src/entries/daily-call.tsx',
+    'lingxi-auto': 'src/entries/lingxi-auto.tsx',
 }
 
 DEFAULT_ENABLED_ROUTES = frozenset((
@@ -277,9 +278,11 @@ def render_ui_page(
     template_name: str = 'react_page.html',
     extra_template_context: dict | None = None,
 ):
-    if not ui_enabled(route_key) or not current_app.extensions.get('ui_assets'):
+    entry = ROUTES.get(route_key)
+    if entry is None or not ui_enabled(route_key) or not current_app.extensions.get('ui_assets'):
+        # 未接线的活动页回退自带旧模板，不能因环境变量开启 React 路由就 KeyError 500。
         return render_template(legacy_template, **(legacy_context or {}))
-    assets = resolver.resolve(ROUTES[route_key], _manifest_path())
+    assets = resolver.resolve(entry, _manifest_path())
     if assets is None:
         return render_template('ui_missing.html', title=title, route_key=route_key), 503
     nonce = ensure_csp_nonce()

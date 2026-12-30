@@ -8,7 +8,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-DEFAULT_STATE_PATH = Path("/data/lingxi_auto_guess.json")
+def _default_state_path() -> Path:
+    # NAS Docker 里 LINGXI_DATA_DIR=/data（旧数据卷文件位置不变）；
+    # 源码运行时跟随统一数据目录，不能写死 /data 导致保存时 500。
+    return Path(os.environ.get("LINGXI_DATA_DIR") or "/data") / "lingxi_auto_guess.json"
+
+
+DEFAULT_STATE_PATH = _default_state_path()
 SH = timezone(timedelta(hours=8))
 KEYWORD = "猜口令赢先抢"
 DEFAULT_SETTINGS = {"enabled": True, "run_time": "08:05", "weekdays": [2, 4], "auto_answer": True}
@@ -32,7 +38,7 @@ class GuessScheduler:
         self.credentials = credentials
         self.accounts = accounts
         self.storage = storage
-        self.state_path = Path(state_path) if state_path else DEFAULT_STATE_PATH
+        self.state_path = Path(state_path) if state_path else _default_state_path()
         self.kouling = None  # 合并插件注入的 KoulingScheduler，用于写入提前口令
         self.lock = threading.RLock()
         self.stop_event = threading.Event()
@@ -41,33 +47,72 @@ class GuessScheduler:
 
     # ---------- storage ----------
     def _load(self):
+        # 入口只校验一次：旧数据卷的缺字段/旧形状在这里归一化，
+        # 后面的 status/metadata/设置保存不再逐处判空或因类型不符 500。
         try:
             raw = json.loads(self.state_path.read_text("utf-8"))
-            if isinstance(raw, dict):
-                raw.setdefault("settings", dict(DEFAULT_SETTINGS))
-                raw.setdefault("days", {})
-                raw.setdefault("log", [])
-                return raw
         except (OSError, ValueError):
-            pass
-        return {"settings": dict(DEFAULT_SETTINGS), "days": {}, "log": []}
+            raw = None
+        if not isinstance(raw, dict):
+            return {"settings": dict(DEFAULT_SETTINGS), "days": {}, "log": []}
+        settings = raw.get("settings")
+        days = {}
+        if isinstance(raw.get("days"), dict):
+            for date, per_account in raw["days"].items():
+                if not isinstance(per_account, dict):
+                    continue
+                records = {}
+                for lid, rec in per_account.items():
+                    if not isinstance(rec, dict):
+                        continue
+                    rec = dict(rec)
+                    options = rec.get("options")
+                    rec["options"] = [
+                        {"txt": str(o.get("txt") or ""), "return_txt": str(o.get("return_txt") or "")}
+                        for o in options if isinstance(o, dict)
+                    ] if isinstance(options, list) else []
+                    if not isinstance(rec.get("early"), dict):
+                        rec.pop("early", None)
+                    records[lid] = rec
+                days[date] = records
+        log = [item for item in raw["log"] if isinstance(item, dict)] \
+            if isinstance(raw.get("log"), list) else []
+        return {
+            "settings": dict(settings) if isinstance(settings, dict) else dict(DEFAULT_SETTINGS),
+            "days": days,
+            "log": log,
+        }
 
     def _save(self):
         tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), "utf-8")
         try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, self.state_path)
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), "utf-8")
+            try:
+                os.chmod(tmp, 0o600)
+            except OSError:
+                pass
+            os.replace(tmp, self.state_path)
+        except OSError as exc:
+            raise GuessError("猜口令状态保存失败：%s" % str(exc)[:120], "STATE_SAVE_FAILED", 500) from exc
 
     # ---------- helpers ----------
     def _settings(self):
-        s = {**DEFAULT_SETTINGS, **dict(self.data.get("settings") or {})}
+        raw = self.data.get("settings")
+        s = {**DEFAULT_SETTINGS, **(raw if isinstance(raw, dict) else {})}
+        for key in ("enabled", "auto_answer"):
+            if not isinstance(s.get(key), bool):
+                s[key] = DEFAULT_SETTINGS[key]
+        if not isinstance(s.get("run_time"), str) or not re.fullmatch(
+                r"(?:[01]\d|2[0-3]):[0-5]\d", s["run_time"]):
+            s["run_time"] = DEFAULT_SETTINGS["run_time"]
         days = s.get("weekdays")
-        if not isinstance(days, list) or not days:
-            days = [2, 4]
-        s["weekdays"] = sorted({int(d) % 7 for d in days if isinstance(d, int) or str(d).isdigit()})
+        weekdays = sorted({
+            int(d) % 7 for d in days
+            if (isinstance(d, int) and not isinstance(d, bool))
+            or (isinstance(d, str) and d.isdigit())
+        }) if isinstance(days, list) else []
+        s["weekdays"] = weekdays or list(DEFAULT_SETTINGS["weekdays"])
         return s
 
     def _log(self, text):
@@ -208,7 +253,7 @@ class GuessScheduler:
     def _llm_pick(self, clue, options):
         """调用本地 LLM 网关做语义选择，返回选项序号；不可用/解析失败返回 None。"""
         try:
-            cfg = json.loads(Path("/data/lingxi_guess_llm.json").read_text("utf-8"))
+            cfg = json.loads((self.state_path.parent / "lingxi_guess_llm.json").read_text("utf-8"))
             url = str(cfg.get("url") or "").rstrip("/") + "/chat/completions"
             key = str(cfg.get("apiKey") or "")
             model = str(cfg.get("model") or "")

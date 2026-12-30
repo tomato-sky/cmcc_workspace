@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>灵犀口令 · 猜口令 + 抢红包 · 本地工具台</title><link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css">
+  <link rel="stylesheet" href="/activities/lingxi-auto/static/lingxi-auto.css">
+  <script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script>
+  <script src="/activities/lingxi-auto/static/lingxi-auto.js" defer></script>
+  <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
+  <script src="/static/mobile.js?v=mobile-1" defer></script>
+  {% include 'theme_head.html' %}
+</head>
+<body class="workspace-app" data-workspace="lingxi-auto">
+<main class="portal-shell act-shell">
+  <section class="act-heading">
+    <div><div class="act-label"><span class="act-tag">长期活动</span><span id="la-meta">正在读取状态…</span></div>
+    <h1>灵犀口令 · 猜口令 + 抢红包</h1>
+    <p>周三/周五 08:05 自动发「猜口令赢先抢」拿资格；猜中后把口令自动写入发口令任务，下一个周二/周四 09:50 提前场自动连发抢红包，10:00 正常场补发。</p></div>
+    <div class="act-actions"><button id="la-refresh" class="secondary" type="button">刷新</button>
+    <button id="la-configure" class="secondary" type="button">猜口令设置</button>
+    <button id="la-run-all" class="primary" type="button">立即猜口令（全部）</button></div>
+  </section>
+  <p id="la-feedback" class="act-feedback" role="status" hidden></p>
+  <div class="la-tabs" role="tablist" aria-label="灵犀口令页签">
+    <button type="button" role="tab" data-tab="guess" aria-selected="true">抢资格（猜口令）</button>
+    <button type="button" role="tab" data-tab="claim" aria-selected="false">领红包（发口令）</button>
+  </div>
+  <div class="workspace-account-layout">
+  {% with account_table="la-accounts" %}{% include "workspace_account_index.html" %}{% endwith %}
+  <div class="workspace-account-content">
+  <section class="act-panel" id="la-guess-panel" aria-label="猜口令账号情况">
+    <div class="act-toolbar"><div><h2>今日账号 <span id="la-guess-total">—</span></h2>
+      <p>每号每日 1 次机会；自动判题拿不准时转人工，在下方点选项作答。</p></div></div>
+    <div class="act-auto" id="la-guess-summary">正在读取自动设置…</div>
+    <div class="act-table-wrap"><table class="act-table" aria-label="今日猜口令进度">
+      <thead><tr><th scope="col">共享账号</th><th scope="col">状态</th>
+      <th scope="col">题目 / 选项 / 作答</th><th scope="col">操作</th></tr></thead>
+      <tbody id="la-guess-rows"><tr><td class="act-empty" colspan="4">正在读取各账号进度…</td></tr></tbody>
+    </table></div>
+    <div class="act-footer"><span id="la-sync">北京时间 · 自动刷新</span><span>猜对得下一活动日 09:50 提前资格</span></div>
+  </section>
+  <section class="act-panel" id="la-claim-panel" aria-label="发口令抢红包账号情况" hidden>
+    <div class="act-toolbar"><div><h2>发口令抢红包 <span id="la-claim-total">—</span></h2>
+      <p id="la-claim-config">正在读取发口令配置…</p></div></div>
+    <div class="act-table-wrap"><table class="act-table" aria-label="发口令进度">
+      <thead><tr><th scope="col">共享账号</th><th scope="col">已写入口令（提前场）</th>
+      <th scope="col">最近观察</th><th scope="col">最近记录</th><th scope="col">操作</th></tr></thead>
+      <tbody id="la-claim-rows"><tr><td class="act-empty" colspan="5">正在读取各账号进度…</td></tr></tbody>
+    </table></div>
+    <div class="act-footer"><span>周二/周四 09:50 提前场 · 10:00 正常场</span><span>以官方获奖记录复查为准</span></div>
+  </section>
+  <details class="act-rules"><summary>最近记录与执行日志</summary>
+    <div class="act-rules-body"><div id="la-recent">暂无记录</div>
+    <div class="la-log" id="la-log"></div></div></details>
+  <p class="act-footnote">设置时间是当天开始时间；程序晚启动、账号恢复登录后会核对当天进度补做未完成的任务，已完成的不会重复提交。</p>
+  </div>
+  </div>
+</main>
+<dialog id="la-settings" class="act-dialog"><form id="la-settings-form">
+  <h2>猜口令自动设置</h2><p class="sub">应用于所有有效账号，无需逐个选择。</p>
+  <label class="act-toggle"><span><strong>启用定时（周三 / 周五）</strong><small>到点自动参与，已完成当天不重跑。</small></span>
+    <input id="la-enabled" type="checkbox" role="switch"></label>
+  <label class="act-toggle"><span><strong>自动选答案</strong><small>本地 AI 语义判断 + 题干重合度核对；拿不准转人工。</small></span>
+    <input id="la-auto-answer" type="checkbox" role="switch"></label>
+  <div class="act-field"><label for="la-run-time">每日开始时间（北京时间）</label>
+    <input id="la-run-time" type="time" step="60" required></div>
+  <div class="act-dialog-actions"><button class="secondary" type="button" data-la-close>取消</button>
+    <button class="primary" type="submit">保存设置</button></div>
+</form></dialog>
+</body>
+</html>
