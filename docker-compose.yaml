@@ -5,6 +5,10 @@ services:
     restart: unless-stopped
     init: true
     stop_grace_period: 30s
+    # 推送等密钥放同目录 .env（见 .env.example），不要写进 compose 文件。
+    env_file:
+      - path: .env
+        required: false
     environment:
       TZ: Asia/Shanghai
       LINGXI_DATA_DIR: /data

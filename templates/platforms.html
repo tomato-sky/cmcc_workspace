@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>平台管理 · 本地工具台</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/platforms.css"><link rel="stylesheet" href="/static/access.css"><script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/access.js" defer></script><script src="/static/platforms.js" defer></script>  <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>平台管理 · 本地工具台</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/platforms.css"><link rel="stylesheet" href="/static/access.css"><script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/access.js" defer></script><script src="/static/platforms.js" defer></script><script src="/static/notify.js" defer></script>  <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
   <script src="/static/mobile.js?v=mobile-1" defer></script>
   {% include 'theme_head.html' %}
 </head>
@@ -16,6 +16,18 @@
     </div><p id="platforms-package-feedback" class="platforms-feedback platforms-package-feedback" role="status" hidden></p>{% endif %}
     <div class="platforms-order-toolbar"><p>拖动或使用上下按钮调整顺序，自动保存并同步导航；子功能保留原有归属。</p><button id="platforms-order-reset" class="secondary" type="button" disabled>恢复默认顺序</button></div>
     <div class="platforms-table-wrap"><table class="platforms-table"><thead><tr><th scope="col">功能名称</th><th scope="col">类型</th><th scope="col">运行状态</th><th scope="col">结束时间 · 北京时间</th><th scope="col">启用</th><th scope="col">排序</th><th scope="col">操作</th></tr></thead><tbody id="platforms-rows"><tr><td colspan="7" class="platforms-empty">正在读取功能…</td></tr></tbody></table></div>
+  </section>
+  <section id="notify-settings" class="platforms-panel" aria-label="推送通知">
+    <div class="platforms-panel-heading"><h2>推送通知</h2><p id="notify-hint">正在读取推送配置…</p></div>
+    <p id="notify-channels">—</p>
+    <p id="notify-meta" class="platforms-note"></p>
+    <p id="notify-feedback" class="platforms-feedback" role="status" hidden></p>
+    <div class="network-switches">
+      <label><span><strong>启用推送</strong><small>失败通知同账号同类 12 小时内只发一条</small></span><input id="notify-enabled" type="checkbox" role="switch"></label>
+      <label><span><strong>每日战报</strong><small>20 小时内不重复发送</small></span><input id="notify-report-enabled" type="checkbox" role="switch"></label>
+    </div>
+    <label class="network-port-field" for="notify-report-time"><span><strong>战报时间</strong><small>北京时间 HH:MM</small></span><input id="notify-report-time" type="text" placeholder="21:30" maxlength="5"></label>
+    <div class="network-settings-actions"><button id="notify-save-time" class="secondary" type="button">保存时间</button><button id="notify-test" class="secondary" type="button">发送测试推送</button><button id="notify-report" class="secondary" type="button">立即发送今日战报</button></div>
   </section>
   <section class="platforms-panel network-settings" aria-labelledby="network-title">
     <div class="platforms-panel-heading"><h2 id="network-title">网络监听</h2><p id="network-description">正在读取监听状态…</p></div>

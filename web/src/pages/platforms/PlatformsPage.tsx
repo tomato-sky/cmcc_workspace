@@ -3,6 +3,7 @@ import {
   CloudDownloadOutlined,
   GlobalOutlined,
   LockOutlined,
+  NotificationOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
@@ -14,6 +15,7 @@ import { WorkspaceShell } from '../../shell/WorkspaceShell';
 import { PlatformAccessTab, usePlatformAccess } from './PlatformAccessTab';
 import { PlatformFeaturesTab } from './PlatformFeaturesTab';
 import { PlatformNetworkTab } from './PlatformNetworkTab';
+import { PlatformNotifyTab } from './PlatformNotifyTab';
 import { PlatformUpdatesTab, usePlatformUpdates } from './PlatformUpdatesTab';
 import { usePlatformNetwork } from './usePlatformNetwork';
 import { usePlatformsFeatures } from './usePlatformsFeatures';
@@ -25,6 +27,7 @@ function initialTabFromHash(): string {
   if (hash === '#network-settings-form' || hash === '#network') return 'network';
   if (hash === '#access-form' || hash === '#access') return 'access';
   if (hash === '#updates-settings' || hash === '#updates') return 'updates';
+  if (hash === '#notify-settings' || hash === '#notify') return 'notify';
   return 'features';
 }
 
@@ -190,6 +193,12 @@ export function PlatformsPage() {
                 icon: <LockOutlined />,
                 label: '访问密码',
                 children: <PlatformAccessTab access={access} />,
+              },
+              {
+                key: 'notify',
+                icon: <NotificationOutlined />,
+                label: '推送通知',
+                children: <PlatformNotifyTab />,
               },
               {
                 key: 'updates',

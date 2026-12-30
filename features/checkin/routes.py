@@ -86,6 +86,7 @@ def register_checkin(app, coordinator, *, database, credential_cache, regular_ex
         taobao_factory=lambda login_id: CheckinTaobao(lambda: checkin_credentials(login_id), credential_cache),
         cainiao_factory=lambda login_id: CheckinCainiao(lambda: checkin_credentials(login_id), credential_cache),
         executor=regular_executor,
+        notify=app.extensions.get('notify'),
     )
     checkin_scheduler.beans = checkin_beans
     app.extensions['checkin_beans'] = checkin_beans

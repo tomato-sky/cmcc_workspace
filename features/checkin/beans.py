@@ -272,7 +272,8 @@ def _catalog(client, session):
 class CheckinBeans:
     def __init__(self, scheduler, storage, query=None, video_factory=None, cloud_factory=None,
                  migu_factory=None, baidu_map_factory=None, taobao_factory=None, cainiao_factory=None,
-                 executor=None):
+                 executor=None, notify=None):
+        self.notify = notify
         self.scheduler, self.storage = scheduler, storage
         self.query = query
         self.video_factory = video_factory
@@ -725,6 +726,12 @@ class CheckinBeans:
                              message=f'本次已执行可做任务，{len(deferred)} 项仍待处理' if deferred else '本次可执行任务已核对完成',
                              before=initial_balance, balance=state['balance'], tasks=state['tasks'],
                              checked_at=self.scheduler.now().isoformat())
+                if self.notify is not None:
+                    self.notify.record_event(
+                        login_id, 'AI豆任务',
+                        f"余额 {initial_balance} → {state['balance']}"
+                        + (f'，{len(deferred)} 项待处理' if deferred else '，已核对完成'),
+                        ok=not deferred)
         except (CheckinError, LoginStorageError) as error:
             temporary = getattr(error, 'code', '') in {
                 'UPSTREAM_NETWORK', 'TASK_PAGE_FAILED', 'BILLS_NETWORK', 'USAGE_NETWORK', 'ITEM_UNAVAILABLE',
@@ -735,6 +742,10 @@ class CheckinBeans:
             retry = (self.scheduler.now() + timedelta(minutes=5)).isoformat() if temporary and attempts < 2 else None
             self._record(login_id, state='failed', message=str(error), code=getattr(error, 'code', ''),
                          retry_at=retry, checked_at=self.scheduler.now().isoformat())
+            if self.notify is not None:
+                self.notify.record_event(login_id, 'AI豆任务', str(error), ok=False)
+                if not temporary:
+                    self.notify.notify_failure(login_id, 'AI豆任务', str(error))
         finally:
             with self.lock:
                 self.running.discard(login_id)

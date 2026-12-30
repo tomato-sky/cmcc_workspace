@@ -5,6 +5,7 @@ import logging
 from typing import Callable, Iterable
 
 START_COMPONENT_KEYS = (
+    'notify',
     'update_checker',
     'session_maintenance',
     'lingxi_scheduler',
@@ -16,6 +17,7 @@ START_COMPONENT_KEYS = (
 )
 
 SHUTDOWN_COMPONENTS = (
+    ('notify', 'stop'),
     ('update_checker', 'shutdown'),
     ('session_maintenance', 'stop'),
     ('lingxi_scheduler', 'shutdown'),
