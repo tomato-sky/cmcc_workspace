@@ -78,6 +78,11 @@ BUILTIN_CLEANUP = {
     'lingxi-welfare': {'storage_keys': ('lingxi-welfare',), 'storage_prefixes': (), 'credential_scopes': ()},
     'cloud-boost': {'storage_keys': ('cloud-boost',), 'storage_prefixes': (), 'credential_scopes': ()},
     'weekly-clockin': {'storage_keys': ('weekly-clockin',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'bill26': {'storage_keys': ('bill26',), 'storage_prefixes': (), 'credential_scopes': ('hlwyxhdhub:bill26:1026120226',)},
+    'guandan': {'storage_keys': ('guandan',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'qqt-sign': {'storage_keys': ('qqt-sign',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'migu-music': {'storage_keys': ('migu-music',), 'storage_prefixes': (), 'credential_scopes': ('migu-music',)},
+    'cloud-fun-ai': {'storage_keys': ('cloud-fun-ai',), 'storage_prefixes': (), 'credential_scopes': ()},
     'cloud-tasks': {
         'storage_keys': ('cloud-tasks',),
         'storage_prefixes': (),
