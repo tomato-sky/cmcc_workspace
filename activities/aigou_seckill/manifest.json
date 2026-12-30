@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "aigou-seckill",
+  "version": "1.0.0",
+  "title": "爱购日秒杀",
+  "module": "activities.aigou_seckill.plugin",
+  "home": "/aigou-seckill",
+  "temporary": true,
+  "navigation": "main"
+}

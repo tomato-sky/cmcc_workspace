@@ -1,0 +1,125 @@
+"""Shared scheduler rules: idempotence, uncertain no-replay, blocking."""
+from contextlib import contextmanager
+from copy import deepcopy
+from datetime import datetime
+import unittest
+
+from flask import Flask
+
+from activities.activity_common.base import ActivityError, ActivityScheduler
+from recharge.cmcc import SHANGHAI
+from workspace.feature_control import FeatureControl
+
+SPEC = {'id': 'demo-act', 'title': '示例活动', 'period': 'day', 'auto_kind': 'action',
+        'actions': {'action': '执行'}, 'default_enabled': True, 'start_time': '08:00',
+        'extra_settings': {'auto_redeem': ('bool', False, '自动兑换')}}
+
+
+class InlineExecutor:
+    def submit(self, function, *args):
+        function(*args)
+
+    def shutdown(self, **kwargs):
+        pass
+
+
+class MemoryStorage:
+    def __init__(self):
+        self.value = None
+
+    def load_activity_data(self, _key):
+        return deepcopy(self.value)
+
+    def save_activity_data(self, _key, value):
+        self.value = deepcopy(value)
+
+
+class FakeClient:
+    def __init__(self, behaviour):
+        self.behaviour = behaviour
+        self.performed = 0
+
+    @contextmanager
+    def connect(self):
+        yield self
+
+    def observe(self):
+        return dict(self.behaviour['observation'])
+
+    def perform(self, kind, payload, before_submit):
+        self.performed += 1
+        before_submit()
+        if self.behaviour.get('error'):
+            raise self.behaviour['error']
+        return {'done': True, 'message': '完成', 'prizes': [{'name': '2元话费券'}]}
+
+
+def make_scheduler(behaviour, storage=None):
+    client = FakeClient(behaviour)
+    scheduler = ActivityScheduler(
+        SPEC, lambda _id: {'phone': '18500002237', 'cookie': 'JSESSIONID=x'},
+        lambda: [{'id': 'a1', 'name': '号1', 'phone_masked': '185****2237',
+                  'status': 'active'}],
+        storage=storage or MemoryStorage(), client_factory=lambda _ctx: client,
+        now=lambda: datetime(2026, 12, 30, 9, 0, tzinfo=SHANGHAI),
+        executor=InlineExecutor())
+    return scheduler, client
+
+
+class SchedulerTests(unittest.TestCase):
+    def test_action_completes_and_records_prize(self):
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True, 'summary': '待做'}})
+        scheduler.run('a1', 'action')
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(client.performed, 1)
+        self.assertEqual(row['last_result']['state'], 'completed')
+        self.assertEqual(row['last_result']['prizes'][0]['name'], '2元话费券')
+
+    def test_done_observation_skips_write(self):
+        scheduler, client = make_scheduler(
+            {'observation': {'done': True, 'eligible': True, 'summary': '已完成'}})
+        scheduler.run('a1', 'action')
+        self.assertEqual(client.performed, 0)
+
+    def test_uncertain_result_is_never_replayed(self):
+        error = ActivityError('请求中断', 'RESULT_UNCERTAIN', uncertain=True)
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}, 'error': error})
+        scheduler.run('a1', 'action')
+        scheduler.run('a1', 'action')
+        self.assertEqual(client.performed, 1)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'uncertain')
+
+    def test_ineligible_blocks_auto_for_the_day(self):
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': False, 'summary': '无资格'}})
+        scheduler.tick()
+        scheduler.tick()
+        self.assertEqual(client.performed, 0)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'ineligible')
+
+    def test_settings_validation(self):
+        scheduler, _client = make_scheduler({'observation': {'done': True}})
+        with self.assertRaises(ActivityError):
+            scheduler.update_settings({'enabled': True, 'start_time': '25:00',
+                                       'auto_redeem': False})
+        result = scheduler.update_settings({'enabled': False, 'start_time': '07:30',
+                                            'auto_redeem': True})
+        self.assertFalse(result['settings']['enabled'])
+
+    def test_default_disabled_activities(self):
+        app = Flask(__name__)
+        control = FeatureControl(app)
+        control.register('rate-gift', '评价有礼', '/rate-gift', ('/rate-gift',))
+        control.register('ai-seed', 'AI豆苗', '/ai-seed', ('/ai-seed',))
+        self.assertFalse(control.enabled('rate-gift'))
+        self.assertTrue(control.enabled('ai-seed'))
+        control.set_enabled('rate-gift', True)
+        self.assertTrue(control.enabled('rate-gift'))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -21,6 +21,11 @@ BUILTINS = (
 )
 
 
+# Activities that ship switched off (ended / unconfirmed window); the user
+# enables them in platform management once the period is confirmed.
+DEFAULT_DISABLED = frozenset(('rate-gift', 'bill26', 'lucky-three'))
+
+
 class FeatureControl:
     def __init__(self, app, storage=None):
         self.app, self.storage, self.lock = app, storage, RLock()
@@ -87,7 +92,7 @@ class FeatureControl:
             paths=tuple(paths), temporary=temporary, platform=platform, schedulers=[])
 
     def enabled(self, feature_id):
-        return self.settings.get(feature_id, True)
+        return self.settings.get(feature_id, feature_id not in DEFAULT_DISABLED)
 
     def public(self):
         with self.lock:

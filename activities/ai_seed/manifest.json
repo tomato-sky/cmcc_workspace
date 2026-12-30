@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "ai-seed",
+  "version": "1.0.0",
+  "title": "AI豆苗养成记",
+  "module": "activities.ai_seed.plugin",
+  "home": "/ai-seed",
+  "temporary": true,
+  "navigation": "main"
+}

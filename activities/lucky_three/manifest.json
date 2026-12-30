@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "lucky-three",
+  "version": "1.0.0",
+  "title": "幸运三日签",
+  "module": "activities.lucky_three.plugin",
+  "home": "/lucky-three",
+  "temporary": true,
+  "navigation": "main"
+}

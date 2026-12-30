@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "rate-gift",
+  "version": "1.0.0",
+  "title": "评价有礼",
+  "module": "activities.rate_gift.plugin",
+  "home": "/rate-gift",
+  "temporary": true,
+  "navigation": "main"
+}

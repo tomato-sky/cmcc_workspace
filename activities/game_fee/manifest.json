@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "game-fee",
+  "version": "1.0.0",
+  "title": "玩游戏抽话费",
+  "module": "activities.game_fee.plugin",
+  "home": "/game-fee",
+  "temporary": false,
+  "navigation": "main"
+}

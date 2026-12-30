@@ -65,6 +65,16 @@ BUILTIN_CLEANUP = {
         'storage_prefixes': (),
         'credential_scopes': (),
     },
+    'rate-gift': {
+        'storage_keys': ('rate-gift',),
+        'storage_prefixes': (),
+        'credential_scopes': ('qwhdhub:assess:1024071116',),
+    },
+    'ai-seed': {'storage_keys': ('ai-seed',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'game-center': {'storage_keys': ('game-center',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'game-fee': {'storage_keys': ('game-fee',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'aigou-seckill': {'storage_keys': ('aigou-seckill',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'lucky-three': {'storage_keys': ('lucky-three',), 'storage_prefixes': (), 'credential_scopes': ()},
     'cloud-tasks': {
         'storage_keys': ('cloud-tasks',),
         'storage_prefixes': (),

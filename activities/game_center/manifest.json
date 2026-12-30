@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "game-center",
+  "version": "1.0.0",
+  "title": "周六游戏中心",
+  "module": "activities.game_center.plugin",
+  "home": "/game-center",
+  "temporary": false,
+  "navigation": "main"
+}
