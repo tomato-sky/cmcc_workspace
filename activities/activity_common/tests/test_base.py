@@ -1,7 +1,7 @@
 """Shared scheduler rules: idempotence, uncertain no-replay, blocking."""
 from contextlib import contextmanager
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 import unittest
 
 from flask import Flask
@@ -38,9 +38,13 @@ class FakeClient:
     def __init__(self, behaviour):
         self.behaviour = behaviour
         self.performed = 0
+        self.connects = 0
 
     @contextmanager
     def connect(self):
+        self.connects += 1
+        if self.behaviour.get('connect_error'):
+            raise self.behaviour['connect_error']
         yield self
 
     def observe(self):
@@ -151,6 +155,50 @@ class SchedulerTests(unittest.TestCase):
         # Clearing restores all-accounts coverage.
         scheduler.set_account_selection([])
         self.assertEqual(scheduler.status()['account_selection'], [])
+
+    def test_login_required_connect_failure_blocks_day_without_log_flood(self):
+        error = ActivityError('共享 APP 登录已被官方判定失效，请在账号管理重新登录。',
+                              'APP_LOGIN_REQUIRED', 401)
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True},
+             'connect_error': error})
+        for _ in range(5):
+            scheduler.tick()
+        # One automatic attempt, one log line — not one per scheduler tick.
+        self.assertEqual(client.connects, 1)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'login_required')
+        self.assertEqual(len(scheduler.data['records']['a1']), 1)
+        # A restored login clears the block and catches up the same day.
+        client.behaviour.pop('connect_error')
+        scheduler.login_restored('a1')
+        scheduler.tick()
+        self.assertEqual(client.performed, 1)
+
+    def test_waiting_for_daily_credential_preparation_retries_with_backoff(self):
+        error = ActivityError('等待每日凭据准备时间，或打开星动日页面后获取活动凭据。',
+                              'CAMPAIGN_LOGIN_PENDING', 409)
+        behaviour = {'observation': {'done': False, 'eligible': True},
+                     'connect_error': error}
+        client = FakeClient(behaviour)
+        clock = {'now': datetime(2026, 12, 30, 8, 15, tzinfo=SHANGHAI)}
+        scheduler = ActivityScheduler(
+            SPEC, lambda _id: {'phone': '18500002237', 'cookie': 'JSESSIONID=x'},
+            lambda: [{'id': 'a1', 'name': '号1', 'phone_masked': '185****2237',
+                      'status': 'active'}],
+            storage=MemoryStorage(), client_factory=lambda _ctx: client,
+            now=lambda: clock['now'], executor=InlineExecutor())
+        scheduler.tick()
+        scheduler.tick()
+        self.assertEqual(client.connects, 1)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'waiting')
+        self.assertEqual(row['attempt'].get('count', 0), 0)
+        # After the preparation window the same day still catches up.
+        behaviour.pop('connect_error')
+        clock['now'] += timedelta(minutes=31)
+        scheduler.tick()
+        self.assertEqual(client.performed, 1)
 
 if __name__ == '__main__':
     unittest.main()

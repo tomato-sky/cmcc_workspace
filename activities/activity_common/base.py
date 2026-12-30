@@ -52,6 +52,11 @@ class ClientContext:
         self.provider = lambda: scheduler.credentials(login_id)
         self.cache = scheduler.cache
         self.app = scheduler.app
+        # Host hook that force-refreshes the shared APP credential once
+        # (session coordinator's recover_activity_identity); activity
+        # clients use it when an SSO exchange rejects the APP cookie.
+        self.recover = (scheduler.app.extensions.get('app_identity_recover')
+                        if scheduler.app is not None else None)
         self.settings = dict(scheduler.data['settings'])
 
     def state_get(self, key, default=None):
@@ -331,14 +336,25 @@ class ActivityScheduler:
             attempt.update(state=state, message=mask_text(text), code=str(code)[:80],
                            uncertain=uncertain, submitted=submitted,
                            finished_at=self.now().isoformat())
-            if state in ('ineligible', 'rate_limited', 'verification_required'):
+            if state in ('ineligible', 'rate_limited', 'verification_required',
+                         'login_required'):
+                # Auth failure is not retried automatically today; a
+                # restored login clears the block (login_restored/tick).
                 attempt['blocked_date'] = self.now().date().isoformat()
             entry = {'at': self.now().isoformat(), 'state': state,
                      'message': mask_text(text), 'code': str(code)[:80]}
             if prizes:
                 entry['prizes'] = prizes
             entries = updated['records'].setdefault(login_id, [])
-            entries.append(entry)
+            # Identical consecutive failures are one log line, not a flood:
+            # the attempt row above still carries the latest timestamp.
+            duplicate = bool(entries) and state in (
+                'failed', 'login_required', 'waiting', 'rate_limited',
+                'verification_required', 'ineligible') and all(
+                    entries[-1].get(key) == entry[key]
+                    for key in ('state', 'message', 'code'))
+            if not duplicate:
+                entries.append(entry)
             updated['records'][login_id] = entries[-120:]
             self._commit(updated)
 
@@ -393,6 +409,17 @@ class ActivityScheduler:
         self._account(login_id)
         with self.lock:
             self.restored.add(login_id)
+            # Catch up today even if an earlier auth failure blocked the
+            # account for the rest of the day.
+            attempt = self.data['attempts'].get(login_id, {}).get(
+                self.period_key(), {})
+            if attempt.get('state') == 'login_required':
+                updated = deepcopy(self.data)
+                current = updated['attempts'][login_id][self.period_key()]
+                current.pop('blocked_date', None)
+                current['state'] = 'ready'
+                current['count'] = 0
+                self._commit(updated)
         self.wake.set()
 
     def _enqueue(self, login_id, kind, payload):
@@ -414,6 +441,10 @@ class ActivityScheduler:
         uncertain = isinstance(error, RequestException) or bool(getattr(error, 'uncertain', False))
         if uncertain:
             state = 'uncertain'
+        elif code == 'CAMPAIGN_LOGIN_PENDING':
+            # Waiting for the daily credential preparation (e.g. Star Day
+            # session for 全球通补签): not a failure, retry later today.
+            state = 'waiting'
         elif getattr(error, 'status', None) == 401 or code in ('APP_LOGIN_REQUIRED',
                                                                'ACTIVITY_LOGIN_REQUIRED'):
             state = 'login_required'
@@ -429,6 +460,7 @@ class ActivityScheduler:
 
     def _perform(self, login_id, kind, payload):
         period = self.period_key()
+        automatic = kind in ('automatic', 'restored')
         try:
             self._available()
             self._account(login_id)
@@ -436,12 +468,13 @@ class ActivityScheduler:
                 old = deepcopy(self.data['attempts'].get(login_id, {}).get(period, {}))
                 settings = dict(self.data['settings'])
             if kind in ('automatic', 'restored'):
+                restored = kind == 'restored'
                 kind = self.spec.get('auto_kind', 'action')
                 if not settings['enabled']:
                     return
-                if old.get('blocked_date') == self.now().date().isoformat():
+                if not restored and old.get('blocked_date') == self.now().date().isoformat():
                     return
-                if old.get('count', 0) >= self.spec.get('max_attempts', 3):
+                if not restored and old.get('count', 0) >= self.spec.get('max_attempts', 3):
                     return
             client = self.client_factory(ClientContext(self, login_id))
             with client.connect():
@@ -484,7 +517,7 @@ class ActivityScheduler:
                     if not submitted:
                         # Nothing was written yet: a plain failure, safe to retry later.
                         self._record(login_id, period, state, str(error), code=code,
-                                     counted=kind != 'refresh')
+                                     counted=kind != 'refresh' and state != 'waiting')
                         return
                     self._record(login_id, period, state, str(error), code=code,
                                  uncertain=uncertain, submitted=True)
@@ -526,10 +559,16 @@ class ActivityScheduler:
             state, code, uncertain = self._classify(error)
             with self.lock:
                 intent = deepcopy(self.data['attempts'].get(login_id, {}).get(period, {}))
+            # Connect/observe failures count toward the automatic attempt
+            # budget too; otherwise a credential failure re-enqueues on
+            # every scheduler tick and floods the record log. Waiting for
+            # daily credential preparation is not an attempt.
             self._record(login_id, period,
                          'uncertain' if intent.get('uncertain') else state, str(error),
                          code=code, uncertain=bool(intent.get('uncertain')),
-                         submitted=bool(intent.get('submitted')))
+                         submitted=bool(intent.get('submitted')),
+                         counted=automatic and state != 'waiting'
+                         and not intent.get('submitted'))
         finally:
             with self.lock:
                 self.running.discard(login_id)
@@ -580,12 +619,22 @@ class ActivityScheduler:
                 if self._done(login_id, period) and not self.spec.get('repeatable'):
                     continue
                 attempt = self.data['attempts'].get(login_id, {}).get(period, {})
-                if attempt.get('blocked_date') == now.date().isoformat():
+                if not restored and attempt.get('blocked_date') == now.date().isoformat():
                     continue
                 if attempt.get('state') in ('completed', 'uncertain') or attempt.get('submitted'):
                     continue
                 if attempt.get('count', 0) >= self.spec.get('max_attempts', 3):
                     continue
+                if not restored and attempt.get('state') in ('failed', 'waiting'):
+                    # Back off instead of re-running (and re-logging) on
+                    # every 5s tick; catch-up still happens later today,
+                    # e.g. after the daily credential preparation time.
+                    try:
+                        finished = datetime.fromisoformat(attempt.get('finished_at', ''))
+                    except ValueError:
+                        finished = None
+                    if finished is not None and now - finished < timedelta(minutes=30):
+                        continue
             if due:
                 self._enqueue(login_id, 'restored' if restored else 'automatic', {})
 
