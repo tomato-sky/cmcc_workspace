@@ -56,9 +56,10 @@ def _official(value, base=ORIGIN):
     return value
 
 
-def _exchange(session, snapshot):
+def _exchange(session, snapshot, entry=ENTRY):
     """APP Cookie → 活动 jwt；跳转次数与超时都收紧，避免拖住调度。"""
-    url, response = ENTRY, session.get(ENTRY, timeout=(5, 10), allow_redirects=False)
+    entry = _official(entry)
+    url, response = entry, session.get(entry, timeout=(5, 10), allow_redirects=False)
     for _ in range(4):
         if response.status_code not in (301, 302, 303, 307, 308):
             break
@@ -97,16 +98,21 @@ def _exchange(session, snapshot):
 
 
 @contextmanager
-def authorized(provider, credential_cache=None, *, factory=None):
+def authorized(provider, credential_cache=None, *, factory=None, entry=ENTRY,
+               scope=SCOPE, snapshot_id=None):
     """产出已鉴权的活动会话：令牌走 credential_cache 按账号复用。"""
     snapshot = snapshot_of(provider)
+    if snapshot_id:
+        snapshot = {**snapshot, 'id': snapshot_id}
     session = (factory or (lambda: requests.Session(impersonate='chrome')))()
-    session.headers.update({'User-Agent': APP_UA, 'Origin': ORIGIN, 'Referer': ENTRY})
+    session.headers.update({'User-Agent': APP_UA, 'Origin': ORIGIN, 'Referer': entry})
     try:
         if credential_cache is None:
-            _exchange(session, snapshot)
+            _exchange(session, snapshot, entry)
         else:
-            credential_cache.connect(SCOPE, snapshot, session, lambda: _exchange(session, snapshot))
+            credential_cache.connect(
+                scope, snapshot, session,
+                lambda: _exchange(session, snapshot, entry))
         yield session
     finally:
         session.close()

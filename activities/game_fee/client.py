@@ -1,7 +1,7 @@
 """玩游戏抽话费 weekly token tasks (qwhdhub DIY 1126090514).
 
-No daily clock-in and no public lottery component for this page, so the
-module completes the free weekly diyTask list and reports the remainder.
+This page is the 全民掼蛋挑战赛: this module completes the free weekly
+diyTask list, while the guandan module spends the winRemain chances.
 """
 from activities.activity_common.clients import QwhdSession, diy_task_name, finish_diy_tasks
 
@@ -13,7 +13,7 @@ SPEC = {
     'actions': {'action': '完成本周代币任务'},
     'default_enabled': True, 'start_time': '08:05',
     'start_at': None, 'end_at': None,
-    'note': '周任务周一刷新；抽奖组件官方未公开，本模块只做免费任务。',
+    'note': '周任务周一刷新；本模块只做免费任务，抽奖机会由全民掼蛋模块使用。',
     'extra_settings': {},
 }
 

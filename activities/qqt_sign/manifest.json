@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "qqt-sign",
+  "version": "1.0.0",
+  "title": "全球通补签",
+  "module": "activities.qqt_sign.plugin",
+  "home": "/qqt-sign",
+  "temporary": false,
+  "navigation": "main"
+}
