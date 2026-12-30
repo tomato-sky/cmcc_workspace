@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "daily-gift",
+  "version": "1.0.0",
+  "title": "日日领好礼",
+  "module": "activities.daily_gift.plugin",
+  "home": "/daily-gift",
+  "temporary": false,
+  "navigation": "main"
+}

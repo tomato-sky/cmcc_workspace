@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "lucky-spin",
+  "version": "1.0.0",
+  "title": "幸运转转赚",
+  "module": "activities.lucky_spin.plugin",
+  "home": "/lucky-spin",
+  "temporary": false,
+  "navigation": "main"
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "zhouzhou-rights",
+  "version": "1.0.0",
+  "title": "周周有权益",
+  "module": "activities.zhouzhou_rights.plugin",
+  "home": "/zhouzhou-rights",
+  "temporary": false,
+  "navigation": "main"
+}

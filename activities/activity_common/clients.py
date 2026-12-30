@@ -13,6 +13,8 @@ import html
 import json
 import re
 import secrets
+import time
+import uuid
 import zlib
 from urllib.parse import urljoin, urlsplit
 
@@ -85,7 +87,7 @@ class Coc3Session:
             session.close()
             self.session = None
 
-    def _raw(self, session, method, path, *, login=False, **kwargs):
+    def _raw(self, session, method, path, *, login=False, accept_codes=(), **kwargs):
         if not feature_running():
             raise ActivityError('功能已停止。', 'STOPPED', 409)
         url = path if path.startswith('https://') else COC3_ORIGIN + path
@@ -109,22 +111,22 @@ class Coc3Session:
             raise ActivityError('官方请求频繁，请稍后再试。', 'RATE_LIMITED', 429)
         if code in ('40006', '-516', '926', '100002'):
             raise ActivityError('活动会话已失效。', 'SESSION_EXPIRED', 401)
-        if code not in ('0', '200', ''):
+        if code not in ('0', '200', '', *accept_codes):
             message = str(value.get('message') or value.get('msg') or '官方暂未允许此操作')[:200]
             error = ActivityError(message, code or 'UPSTREAM_REJECTED', 409)
             error.official_code = code
             raise error
         return value.get('data')
 
-    def request(self, method, path, *, write=False, before_submit=None, **kwargs):
+    def request(self, method, path, *, write=False, before_submit=None, accept_codes=(), **kwargs):
         if write and before_submit is not None:
             before_submit()
         try:
-            return self._raw(self.session, method, path, **kwargs)
+            return self._raw(self.session, method, path, accept_codes=accept_codes, **kwargs)
         except ActivityError as error:
             if (not write and error.code == 'SESSION_EXPIRED' and self.context.cache is not None
                     and self.context.cache.recover(self.session)):
-                return self._raw(self.session, method, path, **kwargs)
+                return self._raw(self.session, method, path, accept_codes=accept_codes, **kwargs)
             if write and error.code in ('UPSTREAM_HTTP', 'UPSTREAM_FORMAT'):
                 error.uncertain = True
             raise
@@ -550,4 +552,227 @@ class DiyActivityClient:
         observation = self.observe()
         return {'done': observation['done'],
                 'message': '；'.join(messages) or '无可自动完成的免费任务。',
+                'prizes': prizes, 'observation': observation}
+
+
+CANVAS_BASE = '/coc3/coc3-market-activity/cmpp-manage'
+
+
+class CanvasActivityClient:
+    """COC3 canvas lottery activity (cmpp-manage gateway).
+
+    Official shape, verified against the public canvas layouts and the
+    gateway's own responses: browse tasks via task/visit grant chances,
+    lottery/residueLotteryCount reports them, lottery/lottery draws
+    (success code 60000) and a won prize must be claimed with
+    lottery/receivePrize carrying the lotteryRecord serial. An optional
+    accumulate-sign task (task/getTaskSignInfo + task/sign) gates the
+    daily draw for sign-in style canvases. Chances expire with the
+    period, so drawing them is the default; a draw whose result is
+    uncertain is never replayed by the scheduler.
+    """
+
+    def __init__(self, context, *, activity_id, channel, entry, referer,
+                 wtac='', task_pages=None, task_names=None, sign_task_id=None,
+                 page_visit=None, scene=1, pause=3.0):
+        self.context = context
+        self.activity_id = int(activity_id)
+        self.channel = channel
+        self.referer = referer
+        self.wtac = wtac or (channel + '_')
+        self.task_pages = dict(task_pages or {})
+        self.task_names = dict(task_names or {})
+        self.sign_task_id = sign_task_id
+        self.page_visit = page_visit
+        self.scene = scene
+        self.pause = pause
+        self.session = Coc3Session(context, entry=entry)
+        self._state = None
+
+    def connect(self):
+        return self.session.connect()
+
+    def _post(self, path, body=None, *, write=False, before_submit=None,
+              accept_codes=()):
+        return self.session.post(CANVAS_BASE + path, body or {}, write=write,
+                                 before_submit=before_submit,
+                                 accept_codes=accept_codes)
+
+    def _remain(self):
+        data = self._post('/lottery/residueLotteryCount',
+                          {'activityId': self.activity_id},
+                          accept_codes=('60000',))
+        if isinstance(data, dict):
+            for key in ('remainNum', 'residueCount', 'residueLotteryCount',
+                        'count', 'num'):
+                if key in data:
+                    data = data[key]
+                    break
+            else:
+                data = 0
+        try:
+            return max(0, int(data or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def _tasks(self):
+        if not self.task_pages:
+            return []
+        data = self._post('/task/getTaskList',
+                          {'taskIdList': list(self.task_pages),
+                           'scene': self.scene, 'moduleSource': 0,
+                           'queryType': 0}) or {}
+        rows = data.get('taskQueryTimeVOS') if isinstance(data, dict) else []
+        return [row for row in rows or [] if isinstance(row, dict)]
+
+    @staticmethod
+    def _todo(tasks):
+        todo = []
+        for task in tasks:
+            try:
+                done = int(task.get('completedNum') or 0)
+                total = int(task.get('totalNum') or 1)
+            except (TypeError, ValueError):
+                continue
+            if done < total:
+                todo.append(task)
+        return todo
+
+    def _sign_info(self):
+        if not self.sign_task_id:
+            return {}
+        return self._post('/task/getTaskSignInfo',
+                          {'taskId': self.sign_task_id, 'needLimit': 0}) or {}
+
+    def _load(self):
+        self._state = {'remain': self._remain(), 'tasks': self._tasks(),
+                       'sign': self._sign_info()}
+        return self._state
+
+    def _signed(self, state):
+        return state['sign'].get('signToday') in (True, 1, '1')
+
+    def observe(self):
+        state = self._load()
+        todo = self._todo(state['tasks'])
+        fields = {'抽奖剩余次数': state['remain'],
+                  '待做浏览任务': '、'.join(
+                      self.task_names.get(int(t['taskId']), str(t['taskId']))
+                      for t in todo if str(t.get('taskId', '')).isdigit()) or '—'}
+        if self.sign_task_id:
+            fields['本月累计签到'] = state['sign'].get('accumulateCount', '—')
+            fields['今日签到'] = '已签' if self._signed(state) else '未签'
+        done = not todo and state['remain'] == 0
+        if self.sign_task_id:
+            done = done and self._signed(state)
+        return {'done': done, 'eligible': True,
+                'summary': f"抽奖机会{state['remain']}次，待做任务{len(todo)}个",
+                'fields': fields, 'remaining': state['remain'], 'prizes': []}
+
+    def _visit(self, payload, before_submit):
+        data = self._post('/task/visit', payload, write=True,
+                          before_submit=before_submit)
+        if isinstance(data, str) and '频繁' in data and self.pause:
+            time.sleep(12)
+            data = self._post('/task/visit', payload, write=True,
+                              before_submit=before_submit)
+        return data
+
+    def _draw_all(self, before_submit, limit=5):
+        prizes, messages = [], []
+        for _ in range(limit):
+            if self._remain() <= 0:
+                break
+            try:
+                data = self._post('/lottery/lottery', {
+                    'activityId': self.activity_id, 'channelNo': self.channel,
+                    'referer': self.referer, 'wtAc': self.wtac,
+                    'wtAcId': str(uuid.uuid4()), 'manualReceive': True,
+                }, write=True, before_submit=before_submit,
+                    accept_codes=('60000',)) or {}
+            except ActivityError as error:
+                if str(getattr(error, 'official_code', '')) in (
+                        '-61004', '-18106'):
+                    messages.append('官方确认当前无抽奖机会或未达资格')
+                    break
+                raise
+            if not isinstance(data, dict):
+                raise ActivityError('官方抽奖回执格式异常，未重复提交。',
+                                    'RESULT_UNCERTAIN', 409, uncertain=True)
+            sale = data.get('activitySales') or {}
+            name = str(sale.get('salesUnitName') or sale.get('showName') or '')
+            record = str(data.get('lotteryRecord') or '')
+            if not name or name == '未中奖':
+                messages.append('抽奖未中奖')
+            else:
+                status = '已中奖'
+                if record:
+                    try:
+                        self._post('/lottery/receivePrize', {
+                            'activityType': 3, 'channelNo': self.channel,
+                            'referer': self.referer,
+                            'serialNumbers': [record], 'wtAc': self.wtac,
+                            'wtAcId': str(uuid.uuid4()),
+                        }, write=True, before_submit=before_submit,
+                            accept_codes=('60000',))
+                        status = '已领取'
+                    except ActivityError:
+                        status = '待领取（请在官方活动页核对）'
+                prizes.append({'name': name, 'status': status})
+                messages.append(f'抽中{name}')
+            if self.pause:
+                time.sleep(min(self.pause, 2))
+        return prizes, messages
+
+    def perform(self, kind, payload, before_submit):
+        messages, prizes = [], []
+        if kind == 'action':
+            if self.page_visit:
+                channel, page = self.page_visit
+                try:
+                    self._visit({'channelCode': channel, 'visitUrl': page},
+                                before_submit)
+                except ActivityError as error:
+                    if error.uncertain:
+                        raise
+                    messages.append('活动页访问上报未通过，继续核对任务')
+            state = self._load()
+            if self.sign_task_id and not self._signed(state):
+                try:
+                    self._post('/task/sign', {'taskId': self.sign_task_id},
+                               write=True, before_submit=before_submit)
+                    messages.append('今日签到完成')
+                except ActivityError as error:
+                    if str(getattr(error, 'official_code', '')) == '-1108' \
+                            or '已' in str(error):
+                        messages.append('官方确认今日已签到')
+                    elif error.uncertain:
+                        raise
+                    else:
+                        messages.append(f'签到未通过：{error}')
+            for task in self._todo(self._tasks()):
+                task_id = int(task['taskId'])
+                data = self._visit(
+                    {'channelCode': self.channel,
+                     'visitUrl': self.task_pages.get(task_id, self.referer),
+                     'taskId': task_id}, before_submit)
+                if isinstance(data, str) and data:
+                    messages.append(
+                        f"{self.task_names.get(task_id, task_id)}：{data}")
+                else:
+                    messages.append(
+                        f"已完成{self.task_names.get(task_id, '浏览任务')}")
+                if self.pause:
+                    time.sleep(self.pause)
+            if self.context.settings.get('auto_draw', True):
+                drawn, notes = self._draw_all(before_submit)
+                prizes.extend(drawn)
+                messages.extend(notes)
+        elif kind == 'draw':
+            drawn, notes = self._draw_all(before_submit)
+            prizes.extend(drawn)
+            messages.extend(notes)
+        observation = self.observe()
+        return {'done': observation['done'],
+                'message': '；'.join(messages) or '本期已完成。',
                 'prizes': prizes, 'observation': observation}
