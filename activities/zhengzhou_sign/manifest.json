@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "zhengzhou-sign",
+  "version": "1.0.0",
+  "title": "郑州移动微信签到",
+  "module": "activities.zhengzhou_sign.plugin",
+  "home": "/zhengzhou-sign",
+  "temporary": false,
+  "navigation": "main"
+}

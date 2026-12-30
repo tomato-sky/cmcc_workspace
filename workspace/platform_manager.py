@@ -96,6 +96,9 @@ BUILTIN_CLEANUP = {
     'golden-eggs': {'storage_keys': ('golden-eggs',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:goldeneggs:1026071510',)},
     'flip-card': {'storage_keys': ('flip-card',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:flipcard:1026120715',)},
     'lucky-shake': {'storage_keys': ('lucky-shake',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'liaoning-draw': {'storage_keys': ('liaoning-draw',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:goldeneggs:1025093012',)},
+    'henan-sign': {'storage_keys': ('henan-sign',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'zhengzhou-sign': {'storage_keys': ('zhengzhou-sign',), 'storage_prefixes': (), 'credential_scopes': ()},
 }
 
 

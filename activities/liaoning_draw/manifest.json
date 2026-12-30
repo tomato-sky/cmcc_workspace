@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "liaoning-draw",
+  "version": "1.0.0",
+  "title": "辽宁充值先领券",
+  "module": "activities.liaoning_draw.plugin",
+  "home": "/liaoning-draw",
+  "temporary": false,
+  "navigation": "main"
+}

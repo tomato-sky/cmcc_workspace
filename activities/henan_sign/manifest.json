@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "henan-sign",
+  "version": "1.0.0",
+  "title": "河南移动签到",
+  "module": "activities.henan_sign.plugin",
+  "home": "/henan-sign",
+  "temporary": false,
+  "navigation": "main"
+}
