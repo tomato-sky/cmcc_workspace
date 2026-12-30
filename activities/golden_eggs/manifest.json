@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "golden-eggs",
+  "version": "1.0.0",
+  "title": "天天砸金蛋",
+  "module": "activities.golden_eggs.plugin",
+  "home": "/golden-eggs",
+  "temporary": false,
+  "navigation": "main"
+}

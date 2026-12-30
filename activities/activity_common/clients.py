@@ -776,3 +776,124 @@ class CanvasActivityClient:
         return {'done': observation['done'],
                 'message': '；'.join(messages) or '本期已完成。',
                 'prizes': prizes, 'observation': observation}
+
+
+class QwhdLotteryClient:
+    """qwhdhub dedicated lottery pages (golden eggs / flip card family).
+
+    Same realm as check-in but bound to the activity's own session scope
+    so sessions never cross activities. Browse tasks come from
+    /task/list and finish via /task/finish/{id}; chances are read from
+    /redeem/getUserChance and /lottery/remain, and spent through
+    /lottery/lotterySafely. Paid/invite/order tasks are never finished.
+    """
+
+    def __init__(self, context, *, entry, scope):
+        self.context = context
+        self.session = QwhdSession(context, entry=entry, scope=scope)
+        self._state = None
+
+    def connect(self):
+        return self.session.connect()
+
+    @staticmethod
+    def _count(data):
+        if isinstance(data, (int, float)):
+            return int(data)
+        if isinstance(data, dict):
+            for key in ('chance', 'remain', 'remainTimes', 'count', 'num',
+                        'userChance', 'lotteryChance'):
+                if isinstance(data.get(key), (int, float)):
+                    return int(data[key])
+        return None
+
+    def _load(self):
+        tasks = self.session.call('/task/list') or []
+        if isinstance(tasks, dict):
+            tasks = tasks.get('list') or tasks.get('tasks') or []
+        chance = self._count(self.session.call('/redeem/getUserChance'))
+        remain = self._count(self.session.call('/lottery/remain'))
+        self._state = {'tasks': [t for t in tasks if isinstance(t, dict)],
+                       'chance': chance, 'remain': remain}
+        return self._state
+
+    @staticmethod
+    def _todo(state):
+        return [t for t in state['tasks']
+                if str(t.get('taskStage') or t.get('status') or 'UNDO')
+                in ('UNDO', '0', 'unfinish', 'UNFINISH')
+                and not any(word in diy_task_name(t)
+                            for word in SKIP_TASK_WORDS)]
+
+    def observe(self):
+        state = self._load()
+        todo = self._todo(state)
+        chances = state['remain'] if state['remain'] is not None \
+            else state['chance']
+        return {'done': not todo and not chances, 'eligible': True,
+                'summary': f"抽奖机会{chances or 0}次，待做任务{len(todo)}个",
+                'fields': {'抽奖剩余次数': chances if chances is not None else '—',
+                           '待做免费任务': len(todo)},
+                'remaining': chances, 'prizes': []}
+
+    def _draw(self, before_submit):
+        prizes, messages = [], []
+        for _ in range(10):
+            state = self._load()
+            chances = state['remain'] if state['remain'] is not None \
+                else state['chance']
+            if not chances:
+                break
+            try:
+                data = self.session.call('/lottery/lotterySafely',
+                                         method='POST', write=True,
+                                         before_submit=before_submit)
+            except ActivityError as error:
+                if error.code == 'NOT_WON' or '未中' in str(error):
+                    messages.append('抽奖未中奖，已停止')
+                    break
+                raise
+            name = ''
+            if isinstance(data, dict):
+                name = str(data.get('prizeName') or data.get('name') or '')
+            elif isinstance(data, list) and data and isinstance(data[0], dict):
+                name = str(data[0].get('prizeName') or '')
+            if not name:
+                messages.append('抽奖未中奖，已停止')
+                break
+            prizes.append({'name': name, 'status': '已中奖'})
+            messages.append(f'抽中{name}')
+        return prizes, messages
+
+    def perform(self, kind, payload, before_submit):
+        messages, prizes = [], []
+        if kind == 'action':
+            state = self._state or self._load()
+            done = 0
+            for task in self._todo(state):
+                task_id = task.get('taskId') or task.get('id')
+                if task_id is None:
+                    continue
+                try:
+                    self.session.call('/task/finish/' + str(task_id),
+                                      method='POST', write=True,
+                                      before_submit=before_submit)
+                    done += 1
+                except ActivityError as error:
+                    if error.uncertain:
+                        raise
+                    messages.append('一个任务未通过官方确认，已跳过')
+            if done:
+                messages.append(f'已完成{done}个免费任务')
+            if self.context.settings.get('auto_draw', True):
+                drawn, notes = self._draw(before_submit)
+                prizes.extend(drawn)
+                messages.extend(notes)
+        elif kind == 'draw':
+            drawn, notes = self._draw(before_submit)
+            prizes.extend(drawn)
+            messages.extend(notes)
+        observation = self.observe()
+        return {'done': observation['done'],
+                'message': '；'.join(messages) or '本期已完成。',
+                'prizes': prizes, 'observation': observation}

@@ -93,6 +93,9 @@ BUILTIN_CLEANUP = {
     'lucky-spin': {'storage_keys': ('lucky-spin',), 'storage_prefixes': (), 'credential_scopes': ()},
     'ai-try': {'storage_keys': ('ai-try',), 'storage_prefixes': (), 'credential_scopes': ()},
     'aim-family': {'storage_keys': ('aim-family',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'golden-eggs': {'storage_keys': ('golden-eggs',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:goldeneggs:1026071510',)},
+    'flip-card': {'storage_keys': ('flip-card',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:flipcard:1026120715',)},
+    'lucky-shake': {'storage_keys': ('lucky-shake',), 'storage_prefixes': (), 'credential_scopes': ()},
 }
 
 

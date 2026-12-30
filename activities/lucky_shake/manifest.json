@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "lucky-shake",
+  "version": "1.0.0",
+  "title": "好运摇一摇",
+  "module": "activities.lucky_shake.plugin",
+  "home": "/lucky-shake",
+  "temporary": false,
+  "navigation": "main"
+}

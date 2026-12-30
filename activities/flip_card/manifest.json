@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "flip-card",
+  "version": "1.0.0",
+  "title": "周周有好礼翻牌",
+  "module": "activities.flip_card.plugin",
+  "home": "/flip-card",
+  "temporary": false,
+  "navigation": "main"
+}
