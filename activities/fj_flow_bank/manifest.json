@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "fj-flow-bank",
+  "version": "1.0.0",
+  "title": "福建流量银行",
+  "module": "activities.fj_flow_bank.plugin",
+  "home": "/fj-flow-bank",
+  "temporary": false,
+  "navigation": "main"
+}

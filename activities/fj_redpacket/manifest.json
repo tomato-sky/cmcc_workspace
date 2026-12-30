@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "fj-redpacket",
+  "version": "1.0.0",
+  "title": "福建手气红包",
+  "module": "activities.fj_redpacket.plugin",
+  "home": "/fj-redpacket",
+  "temporary": false,
+  "navigation": "main"
+}

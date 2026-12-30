@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "fj-xiaoxiaole",
+  "version": "1.0.0",
+  "title": "福建一起消消乐",
+  "module": "activities.fj_xiaoxiaole.plugin",
+  "home": "/fj-xiaoxiaole",
+  "temporary": false,
+  "navigation": "main"
+}

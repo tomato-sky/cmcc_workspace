@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "fj-zhangzhou-flip",
+  "version": "1.0.0",
+  "title": "漳州翻卡抽奖",
+  "module": "activities.fj_zhangzhou_flip.plugin",
+  "home": "/fj-zhangzhou-flip",
+  "temporary": false,
+  "navigation": "main"
+}

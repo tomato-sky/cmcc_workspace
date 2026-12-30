@@ -105,6 +105,13 @@ BUILTIN_CLEANUP = {
     'bj-weekend-wheel': {'storage_keys': ('bj-weekend-wheel',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:turntable:1026091458',)},
     'bj-traffic-more': {'storage_keys': ('bj-traffic-more',), 'storage_prefixes': (), 'credential_scopes': ()},
     'bj-ebean-shop': {'storage_keys': ('bj-ebean-shop',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'fj-cultivate': {'storage_keys': ('fj-cultivate',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'fj-flow-bank': {'storage_keys': ('fj-flow-bank',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'fj-luck-wheel': {'storage_keys': ('fj-luck-wheel',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'fj-xiaoxiaole': {'storage_keys': ('fj-xiaoxiaole',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'fj-xunbao': {'storage_keys': ('fj-xunbao',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'fj-zhangzhou-flip': {'storage_keys': ('fj-zhangzhou-flip',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:flipcard:1026091528',)},
+    'fj-redpacket': {'storage_keys': ('fj-redpacket',), 'storage_prefixes': (), 'credential_scopes': ()},
 }
 
 

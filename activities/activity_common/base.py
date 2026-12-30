@@ -264,6 +264,7 @@ class ActivityScheduler:
                     'region': self.spec.get('region'),
                     'region_options': region_options() if self.spec.get('region') else [],
                     'channel_credential': self.spec.get('channel_credential'),
+                    'prompt_payload': self.spec.get('prompt_payload'),
                     'extra_settings': {key: {'kind': kind, 'label': label}
                                        for key, (kind, _d, label)
                                        in self.spec.get('extra_settings', {}).items()},

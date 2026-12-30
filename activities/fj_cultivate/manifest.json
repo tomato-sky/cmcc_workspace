@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "fj-cultivate",
+  "version": "1.0.0",
+  "title": "福建养成游戏",
+  "module": "activities.fj_cultivate.plugin",
+  "home": "/fj-cultivate",
+  "temporary": false,
+  "navigation": "main"
+}

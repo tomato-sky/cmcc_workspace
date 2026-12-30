@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "fj-luck-wheel",
+  "version": "1.0.0",
+  "title": "福建好礼大转盘",
+  "module": "activities.fj_luck_wheel.plugin",
+  "home": "/fj-luck-wheel",
+  "temporary": false,
+  "navigation": "main"
+}

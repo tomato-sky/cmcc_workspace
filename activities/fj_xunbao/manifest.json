@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "fj-xunbao",
+  "version": "1.0.0",
+  "title": "福建环闽寻宝",
+  "module": "activities.fj_xunbao.plugin",
+  "home": "/fj-xunbao",
+  "temporary": false,
+  "navigation": "main"
+}
