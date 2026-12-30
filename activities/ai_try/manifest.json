@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "ai-try",
+  "version": "1.0.0",
+  "title": "AI尝鲜专区",
+  "module": "activities.ai_try.plugin",
+  "home": "/ai-try",
+  "temporary": false,
+  "navigation": "main"
+}

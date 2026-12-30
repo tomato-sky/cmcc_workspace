@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "aim-family",
+  "version": "1.0.0",
+  "title": "移动爱家年末狂欢季",
+  "module": "activities.aim_family.plugin",
+  "home": "/aim-family",
+  "temporary": false,
+  "navigation": "main"
+}
