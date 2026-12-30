@@ -67,6 +67,15 @@ def register_mobile_home(app):
             'month': datetime.now(SHANGHAI).strftime('%Y-%m'),
             'count': 0, 'by_category': {}, 'by_account': {}, 'entries': [],
         }
+        # 台账 account 存的是 login_id，展示前映射为脱敏号码
+        labels = {a.get('id'): a.get('phone_masked') for a in accounts}
+        for entry in summary.get('entries') or []:
+            if entry.get('account') in labels:
+                entry['account'] = labels[entry['account']]
+        if isinstance(summary.get('by_account'), dict):
+            summary['by_account'] = {
+                labels.get(key, key): value
+                for key, value in summary['by_account'].items()}
         today = datetime.now(SHANGHAI).date().isoformat()
         entries = summary.get('entries') or []
         return jsonify(

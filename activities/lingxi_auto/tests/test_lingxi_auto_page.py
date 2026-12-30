@@ -140,5 +140,29 @@ class LingxiAutoPageTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text('utf-8'))['settings']['run_time'], '08:05')
 
 
+class EarlySessionTests(unittest.TestCase):
+    def test_qualified_account_claims_at_0950_despite_normal_submit_time(self):
+        from datetime import datetime
+        from threading import Event
+        from activities.lingxi_auto.scheduler import KoulingScheduler
+        from recharge.cmcc import SHANGHAI
+        scheduler = KoulingScheduler.__new__(KoulingScheduler)
+        scheduler.quit = Event(); scheduler.load_error = None
+        scheduler.now = lambda: datetime(2026, 12, 29, 9, 50, tzinfo=SHANGHAI)
+        scheduler.accounts = lambda: [
+            {'id': 'qualified', 'status': 'active'},
+            {'id': 'normal', 'status': 'active'}]
+        scheduler.data = {
+            'settings': {'enabled': True, 'fetch_time': '09:00:00',
+                         'submit_time': '09:59:50'},
+            'automatic': {}, 'prefetch': {'normal': {'date': '2026-12-29', 'done': True}},
+            'saved_words': {'qualified': {'date': '2026-12-29', 'word': '口令',
+                                          'token_ready': True}}}
+        queued = []
+        scheduler.queue = lambda login_id, kind, automatic=False: queued.append((login_id, kind))
+        scheduler.tick()
+        self.assertEqual(queued, [('qualified', 'claim')])
+
+
 if __name__ == '__main__':
     unittest.main()

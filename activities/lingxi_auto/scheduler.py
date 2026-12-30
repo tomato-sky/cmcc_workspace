@@ -1060,9 +1060,13 @@ class KoulingScheduler:
             if auto_state.get('date') == today and auto_state.get('complete'):
                 continue
 
+            saved_word = self.data['saved_words'].get(login_id)
+            early_at = _parse_hms(now, '09:50:00')
+            early_qualified = (
+                now >= early_at and isinstance(saved_word, dict)
+                and saved_word.get('date') == today and saved_word.get('word'))
             # Phase 1: Prefetch kouling word & warm up Lingxi token between fetch_time and submit_time
-            if fetch_at <= now < submit_at:
-                saved_word = self.data['saved_words'].get(login_id)
+            if fetch_at <= now < submit_at and not early_qualified:
                 if saved_word and saved_word.get('date') == today and saved_word.get('token_ready'):
                     continue
                 pf = self.data['prefetch'].get(login_id, {})
@@ -1075,8 +1079,10 @@ class KoulingScheduler:
                 self.queue(login_id, 'prepare', automatic=True)
                 continue
 
-            # Phase 2: Multi-round automatic participation starting at submit_time (default 09:59:50)
-            if now >= submit_at:
+            # Phase 2: qualified accounts (today's word written by the guess
+            # flow) enter the 09:50 early session even when the normal
+            # submit_time is still 09:59:50; everyone else waits for it.
+            if now >= submit_at or early_qualified:
                 if auto_state.get('date') == today:
                     retry_at = auto_state.get('retry_at')
                     if retry_at and now < datetime.fromisoformat(retry_at):

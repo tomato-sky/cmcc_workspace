@@ -437,14 +437,16 @@ class KoulingSchedulerTests(unittest.TestCase):
         self.assertEqual(len(token_calls), 1)
         self.assertEqual(script.observe_calls, 1)
 
-        # 09:59:49 -> already prepared, not yet submit_time -> no trigger
+        # 09:50:00 -> saved-word account enters the early session even
+        # though the normal submit_time is 09:59:50
         queued.clear()
         with patch.object(scheduler, 'queue', side_effect=lambda *a, **kw: queued.append((a, kw))):
-            self.clock = datetime(2026, 11, 30, 9, 59, 49, tzinfo=SHANGHAI)
+            self.clock = datetime(2026, 11, 30, 9, 50, 0, tzinfo=SHANGHAI)
             scheduler.tick()
-            self.assertEqual(queued, [])
+            self.assertEqual(queued, [(('acc-1', 'claim'), {'automatic': True})])
+            queued.clear()
 
-            # 09:59:50 -> exact second trigger for claim
+            # 09:59:50 -> normal-session trigger for claim
             self.clock = datetime(2026, 11, 30, 9, 59, 50, tzinfo=SHANGHAI)
             scheduler.tick()
             self.assertEqual(queued, [(('acc-1', 'claim'), {'automatic': True})])
