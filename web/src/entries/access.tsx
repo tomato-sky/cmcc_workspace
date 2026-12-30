@@ -5,6 +5,7 @@ import { useWorkspaceTheme } from '../core/themeBase';
 import type { ThemePreference } from '../core/themeBase';
 import { parseSafeInternalPath } from '../core/url';
 import '../core/styles/tokens.css';
+import '../core/styles/mobile.css';
 
 interface AccessStatus {
   configured: boolean;

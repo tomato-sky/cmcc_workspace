@@ -6,6 +6,7 @@ import { getCspNonce } from './meta';
 import { buildAntdTheme, useWorkspaceTheme } from './theme';
 import type { ResolvedTheme, ThemePreference } from './theme';
 import './styles/tokens.css';
+import './styles/mobile.css';
 
 export interface WorkspaceThemeContextValue {
   preference: ThemePreference;

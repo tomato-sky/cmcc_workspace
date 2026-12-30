@@ -1,0 +1,409 @@
+/* 移动端优先响应式层：手机宽度（<768px，与壳层 isCompact 同界）下把
+   账号管理、平台管理及移动端跳转到的管理页（信息查询、我的卡券与各
+   活动页）排成 Apple 风格卡片布局：毛玻璃顶栏/底栏、大圆角分组卡、
+   触控目标 >=44px、输入字号 16px 防 iOS 聚焦缩放。深浅色继续由
+   tokens.css 的 --ws-* 变量与 antd 主题驱动，本层只改形状与尺寸，
+   桌面端（>=768px）完全不受影响。 */
+
+@media (max-width: 767.98px) {
+  :root {
+    --ws-mobile-tabbar-height: calc(58px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: calc(var(--ws-mobile-tabbar-height) + 16px);
+  }
+
+  body.workspace-ui {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+      "Helvetica Neue", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---- 壳层：毛玻璃顶栏 + 内容区为底栏留白 ---- */
+  .workspace-ui .ws-shell-header {
+    background: var(--ws-header-glass);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .workspace-ui .ws-shell-header :where(button, a.ant-btn) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    border-radius: 12px;
+  }
+
+  .workspace-ui .ws-page-container {
+    padding-block: 16px calc(var(--ws-mobile-tabbar-height) + 28px);
+    padding-inline: max(16px, env(safe-area-inset-left, 0px))
+      max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  /* 抽屉导航：菜单行高与主题分段都够手指点按 */
+  .workspace-ui .ant-drawer-content-wrapper {
+    max-width: 88vw !important;
+  }
+
+  .workspace-ui .ant-menu-item,
+  .workspace-ui .ant-menu-submenu-title {
+    min-block-size: 48px;
+    line-height: 48px;
+    border-radius: 12px;
+  }
+
+  /* ---- 移动端底栏（与 /mobile 首页同构：总览/号码/权益/额度/账户） ---- */
+  .ws-mobile-tabbar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--ws-header-glass);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-top: 1px solid var(--ws-line);
+  }
+
+  .ws-mobile-tabbar a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-block-size: 46px;
+    padding: 4px 0;
+    border-radius: 12px;
+    color: var(--ws-muted);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .ws-mobile-tabbar a .anticon {
+    font-size: 23px;
+    line-height: 1;
+  }
+
+  .ws-mobile-tabbar a[data-active="true"] {
+    color: #7c3aed;
+    font-weight: 600;
+  }
+
+  html[data-theme="dark"] .ws-mobile-tabbar a[data-active="true"] {
+    color: #a78bfa;
+  }
+
+  .ws-mobile-tabbar .ant-badge-count {
+    box-shadow: none;
+  }
+
+  /* ---- 页面骨架：大标题卡 + 分组卡 ---- */
+  .workspace-ui .ws-page-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 18px;
+    border-radius: 20px;
+  }
+
+  .workspace-ui .ws-page-hero :where(button, a.ant-btn) {
+    min-block-size: 48px;
+    border-radius: 14px;
+  }
+
+  .workspace-ui .ant-card {
+    border-radius: 16px;
+  }
+
+  .workspace-ui .ant-card > .ant-card-body {
+    padding: 16px;
+  }
+
+  .workspace-ui .ant-card-small > .ant-card-body {
+    padding: 14px;
+  }
+
+  .workspace-ui .ant-card .ant-card-head {
+    padding-inline: 16px;
+    min-height: 52px;
+  }
+
+  .workspace-ui .ant-card .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-block: 8px;
+  }
+
+  .workspace-ui .ant-card .ant-card-extra {
+    margin-inline-start: 0;
+    max-width: 100%;
+  }
+
+  .workspace-ui .ant-alert {
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+
+  /* 统计/入口网格在手机上保持两列卡片，圆角放大 */
+  .workspace-ui .ws-kpi-card,
+  .workspace-ui .ws-feature-tile,
+  .workspace-ui .ws-platform-stat,
+  .workspace-ui .ws-usage-overview-card,
+  .workspace-ui .ws-usage-detail-card,
+  .workspace-ui .ws-coupon-ticket,
+  .workspace-ui .ws-coupon-compact,
+  .workspace-ui .ws-member-card,
+  .workspace-ui .ws-account-bar-card {
+    border-radius: 16px;
+  }
+
+  .workspace-ui .ws-home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .workspace-ui .ws-platform-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .workspace-ui .ws-platform-stat {
+    padding: 14px 16px;
+  }
+
+  /* 账号条（信息查询/卡券等页顶部的共享账号选择） */
+  .workspace-ui .ws-rail-item {
+    min-block-size: 48px;
+    border-radius: 12px;
+    padding-inline: 12px;
+  }
+
+  /* ---- 触控目标：按钮/输入/选择一律 >=44px ---- */
+  .workspace-ui .ant-btn {
+    min-block-size: 44px;
+    padding-inline: 16px;
+    border-radius: 12px;
+    font-size: 15px;
+    touch-action: manipulation;
+  }
+
+  .workspace-ui .ant-btn-sm {
+    min-block-size: 44px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+
+  .workspace-ui .ant-btn-icon-only {
+    min-inline-size: 44px;
+    padding-inline: 0;
+  }
+
+  .workspace-ui .ant-btn-link,
+  .workspace-ui .ant-btn-text {
+    padding-inline: 10px;
+  }
+
+  .workspace-ui :where(.ant-input, .ant-input-affix-wrapper, .ant-input-number,
+      .ant-picker, .ant-select-selector) {
+    min-block-size: 44px;
+    border-radius: 12px;
+  }
+
+  .workspace-ui :where(input.ant-input, .ant-input-affix-wrapper > input.ant-input,
+      .ant-input-number-input, .ant-picker-input > input, .ant-select-selection-search-input) {
+    font-size: 16px;
+  }
+
+  .workspace-ui textarea.ant-input {
+    font-size: 16px;
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+
+  .workspace-ui .ant-input-group-addon .ant-btn {
+    min-block-size: 44px;
+  }
+
+  .workspace-ui .ant-select-item-option {
+    min-block-size: 44px;
+    align-items: center;
+    font-size: 15px;
+  }
+
+  .workspace-ui .ant-dropdown-menu-item,
+  .workspace-ui .ant-dropdown-menu-submenu-title {
+    min-block-size: 44px;
+    align-items: center;
+    font-size: 15px;
+  }
+
+  /* 开关放大到 iOS 尺寸 51x31，伪元素把命中区补到 44px 高 */
+  .workspace-ui .ant-switch {
+    position: relative;
+    height: 31px;
+    min-width: 51px;
+    border-radius: 999px;
+  }
+
+  .workspace-ui .ant-switch::after {
+    content: "";
+    position: absolute;
+    inset: -7px -2px;
+  }
+
+  .workspace-ui .ant-switch .ant-switch-handle {
+    width: 27px;
+    height: 27px;
+    top: 2px;
+    inset-inline-start: 2px;
+  }
+
+  .workspace-ui .ant-switch-checked .ant-switch-handle {
+    inset-inline-start: calc(100% - 29px);
+  }
+
+  .workspace-ui .ant-switch .ant-switch-inner {
+    padding-inline-start: 30px;
+    padding-inline-end: 9px;
+    font-size: 13px;
+  }
+
+  .workspace-ui .ant-switch-checked .ant-switch-inner {
+    padding-inline-start: 9px;
+    padding-inline-end: 30px;
+  }
+
+  .workspace-ui :where(.ant-checkbox-wrapper, .ant-radio-wrapper) {
+    min-block-size: 44px;
+    align-items: center;
+    font-size: 15px;
+  }
+
+  .workspace-ui :where(.ant-checkbox-inner, .ant-radio-inner) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .workspace-ui .ant-radio-button-wrapper {
+    min-block-size: 44px;
+    line-height: 42px;
+    padding-inline: 16px;
+    font-size: 15px;
+  }
+
+  /* 分段控件与页签：整行可横滑，单项够高 */
+  .workspace-ui .ant-segmented {
+    border-radius: 12px;
+    padding: 3px;
+  }
+
+  .workspace-ui .ant-segmented-item-label {
+    min-block-size: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+
+  .workspace-ui .ant-tabs-nav {
+    margin-bottom: 12px;
+  }
+
+  .workspace-ui .ant-tabs-tab {
+    min-block-size: 44px;
+    padding: 10px 4px;
+    font-size: 15px;
+  }
+
+  .workspace-ui .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+    border-radius: 12px 12px 0 0;
+    padding-inline: 14px;
+  }
+
+  /* 分页与折叠面板 */
+  .workspace-ui .ant-pagination :where(.ant-pagination-item, .ant-pagination-prev,
+      .ant-pagination-next, .ant-pagination-jump-prev, .ant-pagination-jump-next) {
+    min-width: 44px;
+    height: 44px;
+    line-height: 42px;
+    border-radius: 12px;
+  }
+
+  .workspace-ui .ant-collapse > .ant-collapse-item > .ant-collapse-header {
+    min-block-size: 48px;
+    align-items: center;
+    font-size: 15px;
+  }
+
+  .workspace-ui .ant-list-item {
+    padding-block: 14px;
+  }
+
+  /* 表单：标签在上、控件满宽（antd 栅格列在手机上堆叠） */
+  .workspace-ui .ant-form-item {
+    margin-bottom: 16px;
+  }
+
+  .workspace-ui .ant-form-item .ant-form-item-label {
+    padding-bottom: 6px;
+  }
+
+  .workspace-ui .ant-form-item .ant-form-item-label > label {
+    font-size: 14px;
+    height: auto;
+  }
+
+  /* 描述列表（账单/卡券详情）收紧为分组行 */
+  .workspace-ui .ant-descriptions-view {
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .workspace-ui .ant-descriptions-item-label,
+  .workspace-ui .ant-descriptions-item-content {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  /* ---- 弹窗/气泡：贴边卡片式，按钮等宽大触控 ---- */
+  .workspace-ui .ant-modal {
+    max-width: calc(100vw - 24px);
+    margin-inline: auto;
+  }
+
+  .workspace-ui .ant-modal-content {
+    border-radius: 20px;
+    padding: 20px;
+  }
+
+  .workspace-ui .ant-modal-footer {
+    display: flex;
+    gap: 10px;
+  }
+
+  .workspace-ui .ant-modal-footer .ant-btn {
+    flex: 1;
+    min-block-size: 48px;
+    margin-inline-start: 0;
+  }
+
+  .workspace-ui .ant-modal-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .workspace-ui :where(.ant-popover, .ant-popconfirm, .ant-dropdown, .ant-tooltip) {
+    max-width: calc(100vw - 24px);
+  }
+
+  .workspace-ui .ant-popconfirm-buttons .ant-btn {
+    min-block-size: 44px;
+  }
+
+  .workspace-ui .ant-message-notice-content,
+  .workspace-ui .ant-notification-notice {
+    border-radius: 14px;
+    max-width: calc(100vw - 32px);
+  }
+}

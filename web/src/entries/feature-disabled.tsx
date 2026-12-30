@@ -4,6 +4,7 @@ import { getPageContext } from '../core/meta';
 import { useWorkspaceTheme } from '../core/themeBase';
 import type { ThemePreference } from '../core/themeBase';
 import '../core/styles/tokens.css';
+import '../core/styles/mobile.css';
 
 const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; label: string }> = [
   { value: 'light', label: '浅色' },

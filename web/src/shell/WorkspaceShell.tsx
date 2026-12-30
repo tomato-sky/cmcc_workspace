@@ -1,16 +1,21 @@
 import {
+  AppstoreOutlined,
   CheckCircleOutlined,
   CloseOutlined,
   DesktopOutlined,
+  GiftOutlined,
   GlobalOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
+  MobileOutlined,
   MoonOutlined,
   SafetyCertificateOutlined,
   SunOutlined,
   TeamOutlined,
+  UserOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 import {
   App,
@@ -83,6 +88,62 @@ interface ShellOutletRegistration {
 const ShellOutletContext = createContext<ShellOutletRegistration | null>(null);
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/* 手机宽度底栏与移动端首页（/mobile）五 tab 同构：从移动端跳进账号
+   管理/平台管理等页面后底栏保留，一点回对应分区。管理页按归属高亮：
+   账号管理→号码、平台管理→权益、卡券/信息查询→额度，其余→总览。 */
+export type MobileTabKey = 'overview' | 'numbers' | 'rights' | 'quota' | 'account';
+
+export function mobileTabForPath(pathname: string): MobileTabKey {
+  if (pathname === '/accounts') return 'numbers';
+  if (pathname === '/platforms') return 'rights';
+  if (pathname === '/coupons' || pathname === '/information') return 'quota';
+  return 'overview';
+}
+
+const MOBILE_TABS: Array<{
+  key: MobileTabKey;
+  label: string;
+  href: string;
+  icon: ReactNode;
+}> = [
+  { key: 'overview', label: '总览', href: '/mobile#mh-overview', icon: <AppstoreOutlined /> },
+  { key: 'numbers', label: '号码', href: '/mobile#mh-numbers', icon: <MobileOutlined /> },
+  { key: 'rights', label: '权益', href: '/mobile#mh-rights', icon: <GiftOutlined /> },
+  { key: 'quota', label: '额度', href: '/mobile#mh-quota', icon: <WalletOutlined /> },
+  { key: 'account', label: '账户', href: '/mobile#mh-account', icon: <UserOutlined /> },
+];
+
+function MobileTabBar({
+  currentPath,
+  accountIssueCount,
+}: {
+  currentPath: string;
+  accountIssueCount: number;
+}) {
+  const active = mobileTabForPath(currentPath);
+  return (
+    <nav className="ws-mobile-tabbar" aria-label="移动端底栏">
+      {MOBILE_TABS.map((tab) => (
+        <a
+          key={tab.key}
+          href={tab.href}
+          data-active={tab.key === active}
+          aria-current={tab.key === active ? 'page' : undefined}
+        >
+          {tab.key === 'numbers' && accountIssueCount > 0 ? (
+            <Badge count={accountIssueCount} size="small" color="#dc4c58" offset={[6, 0]}>
+              {tab.icon}
+            </Badge>
+          ) : (
+            tab.icon
+          )}
+          {tab.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
 const ISSUES_CACHE_KEY = 'workspace-nav-issues-cache';
 const SIDEBAR_COLLAPSED_KEY = 'workspace-sidebar-collapsed';
 
@@ -759,6 +820,10 @@ function WorkspaceShellFrame({
           <div className="ws-page-container ws-page-stage">{children}</div>
         </Content>
       </Layout>
+
+      {isCompact && (
+        <MobileTabBar currentPath={currentPath} accountIssueCount={accountIssueCount} />
+      )}
     </Layout>
   );
 }
