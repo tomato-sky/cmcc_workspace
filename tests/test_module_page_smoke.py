@@ -18,7 +18,7 @@ from workspace_test_support import create_app
 ROOT = Path(__file__).resolve().parents[1]
 CORE_PAGES = (
     '/', '/accounts', '/bills', '/information', '/checkin', '/coupons',
-    '/lingxi', '/lingxi/tasks', '/member-benefits', '/mobile-rights',
+    '/lingxi', '/lingxi/tasks', '/mobile', '/member-benefits', '/mobile-rights',
     '/monthly-coupon', '/net-age', '/platforms', '/star-day', '/access',
 )
 REDIRECT_PAGES = ('/recharge', '/account-tools')

@@ -29,6 +29,7 @@ from workspace.feature_runtime import create_regular_executor, regular_executor_
 from workspace.navigation_status import register_navigation_status
 from workspace.network_access import register_network
 from workspace.ledger import register_ledger
+from workspace.mobile_home import register_mobile_home
 from workspace.notify import register_notify
 from workspace.platform_manager import PlatformManager
 from workspace.recharge_bridge import register_recharge_bridge
@@ -58,6 +59,7 @@ def create_app(*, enable_recharge=False, recharge_manager=None, recharge_schedul
     register_updates(app, database)
     register_notify(app, database)
     register_ledger(app, database)
+    register_mobile_home(app)
     install_ui_assets(app)
     credential_cache = CredentialCache(database)
     app.extensions['credential_cache'] = credential_cache

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>移动端首页 · 本地工具台</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/mobile-home.css">
+  <script src="/static/workspace.js" defer></script>
+  <script src="/static/mobile-home.js" defer></script>
+  {% include 'theme_head.html' %}
+</head>
+<body class="mh-body">
+<header class="mh-header">
+  <div>
+    <h1>工作台</h1>
+    <p id="mh-subtitle">正在读取本地状态…</p>
+  </div>
+  <button id="mh-refresh" type="button" aria-label="刷新">↻</button>
+</header>
+<main class="mh-main">
+  <p id="mh-feedback" class="mh-feedback" role="status" hidden></p>
+
+  <section id="mh-overview" class="mh-section" aria-label="总览">
+    <div class="mh-stats" id="mh-stats"></div>
+  </section>
+
+  <section id="mh-numbers" class="mh-section" aria-label="号码">
+    <div class="mh-section-head"><h2>号码</h2><a href="/accounts">账号管理 →</a></div>
+    <div class="mh-card"><ul class="mh-list" id="mh-accounts">
+      <li class="mh-empty">正在读取账号…</li></ul></div>
+  </section>
+
+  <section id="mh-rights" class="mh-section" aria-label="权益任务">
+    <div class="mh-section-head"><h2>权益任务</h2><a href="/platforms">平台管理 →</a></div>
+    <input id="mh-search" class="mh-search" type="search" placeholder="搜索任务" autocomplete="off">
+    <div class="mh-grid" id="mh-features"></div>
+  </section>
+
+  <section id="mh-quota" class="mh-section" aria-label="额度与收益">
+    <div class="mh-section-head"><h2>额度 · 本月收益</h2><a href="/coupons">我的卡券 →</a></div>
+    <div class="mh-card" id="mh-ledger"><p class="mh-empty">正在读取到账台账…</p></div>
+  </section>
+
+  <section id="mh-logs" class="mh-section" aria-label="执行日志">
+    <div class="mh-section-head"><h2>执行日志</h2></div>
+    <div class="mh-card"><ul class="mh-list" id="mh-log-list">
+      <li class="mh-empty">正在读取最近记录…</li></ul></div>
+  </section>
+
+  <section id="mh-account" class="mh-section" aria-label="账户">
+    <div class="mh-section-head"><h2>账户</h2></div>
+    <div class="mh-card mh-links">
+      <a href="/accounts">账号管理<span>›</span></a>
+      <a href="/information">信息查询 · 余额与余量<span>›</span></a>
+      <a href="/coupons">我的卡券<span>›</span></a>
+      <a href="/">桌面版工作台<span>›</span></a>
+    </div>
+    <p class="mh-footnote">账号凭据加密保存在本机 · 本页只读本地状态，不触发官方查询</p>
+  </section>
+</main>
+<nav class="mh-tabbar" aria-label="移动端底栏">
+  <a href="#mh-overview" data-tab="mh-overview" class="active">总览</a>
+  <a href="#mh-numbers" data-tab="mh-numbers">号码</a>
+  <a href="#mh-rights" data-tab="mh-rights">权益</a>
+  <a href="#mh-quota" data-tab="mh-quota">额度</a>
+  <a href="#mh-account" data-tab="mh-account">账户</a>
+</nav>
+</body>
+</html>
