@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "weekly-clockin",
+  "version": "1.0.0",
+  "title": "周周打卡领话费",
+  "module": "activities.weekly_clockin.plugin",
+  "home": "/weekly-clockin",
+  "temporary": false,
+  "navigation": "main"
+}

@@ -77,6 +77,7 @@ BUILTIN_CLEANUP = {
     'lucky-three': {'storage_keys': ('lucky-three',), 'storage_prefixes': (), 'credential_scopes': ()},
     'lingxi-welfare': {'storage_keys': ('lingxi-welfare',), 'storage_prefixes': (), 'credential_scopes': ()},
     'cloud-boost': {'storage_keys': ('cloud-boost',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'weekly-clockin': {'storage_keys': ('weekly-clockin',), 'storage_prefixes': (), 'credential_scopes': ()},
     'cloud-tasks': {
         'storage_keys': ('cloud-tasks',),
         'storage_prefixes': (),

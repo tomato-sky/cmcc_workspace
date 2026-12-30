@@ -438,3 +438,116 @@ def finish_diy_tasks(session, component_id, *, before_submit):
         tasks = session.diy_tasks(component_id)
     left = [t for t in tasks if isinstance(t, dict) and t.get('taskStage') == 'UNDO']
     return done, left
+
+
+class DiyActivityClient:
+    """Generic qwhdhub DIY activity: discover task/lottery components from
+    the official page config at runtime, finish free tasks, optionally
+    draw when the official remain counter shows chances."""
+
+    def __init__(self, context, *, activity_id, entry=None, auto_draw=False):
+        self.context = context
+        self.activity_id = str(activity_id)
+        self.auto_draw = auto_draw
+        self.session = QwhdSession(
+            context, entry=entry or f'{QWHD_BASE}/diy-client/{activity_id}')
+        self._config = None
+        self._components = None
+
+    def connect(self):
+        return self.session.connect()
+
+    def _discover(self):
+        if self._components is not None:
+            return self._components
+        config = self.session.diy_config(self.activity_id)
+        self._config = config
+        task_components, lottery_components = [], []
+        for element in config['elements']:
+            name = str(element.get('componentName') or '')
+            element_id = element.get('elementId')
+            if not element_id:
+                continue
+            if 'task' in name.lower() or name in ('taskGroup', 'diyTask'):
+                task_components.append(str(element_id))
+        for play in config['play_methods']:
+            method = play.get('actPlayMethod') or {}
+            if method.get('componentId'):
+                lottery_components.append(str(method['componentId']))
+                if str(method['componentId']) not in task_components:
+                    task_components.append(str(method['componentId']))
+        self._components = (list(dict.fromkeys(task_components)),
+                            list(dict.fromkeys(lottery_components)))
+        return self._components
+
+    def _all_tasks(self):
+        task_components, _lottery = self._discover()
+        rows = []
+        for component in task_components:
+            try:
+                tasks = self.session.diy_tasks(component)
+            except ActivityError:
+                continue
+            for task in tasks if isinstance(tasks, list) else []:
+                if isinstance(task, dict) and task.get('taskId') is not None:
+                    rows.append((component, task))
+        return rows
+
+    def observe(self):
+        rows = self._all_tasks()
+        _tasks, lottery = self._discover()
+        undo = [(c, t) for c, t in rows if t.get('taskStage') == 'UNDO']
+        remain = None
+        for component in lottery:
+            try:
+                data = self.session.diy_remain(component) or {}
+            except ActivityError:
+                continue
+            if isinstance(data, dict) and isinstance(data.get('remain'), int):
+                remain = data['remain']
+                break
+        names = '、'.join(diy_task_name(t) or str(t['taskId']) for _c, t in undo[:8])
+        return {'done': not undo, 'eligible': True,
+                'summary': f'待做任务{len(undo)}个' if undo else '任务已全部完成',
+                'fields': {'任务总数': len(rows), '待做任务': names or '—',
+                           '抽奖剩余次数': remain if remain is not None else '—',
+                           '活动规则': (self._config or {}).get('rules', '')[:200] or '—'},
+                'remaining': remain, 'prizes': []}
+
+    def perform(self, kind, payload, before_submit):
+        rows = self._all_tasks()
+        done = 0
+        for _component, task in rows:
+            if task.get('taskStage') != 'UNDO':
+                continue
+            if any(word in diy_task_name(task) for word in SKIP_TASK_WORDS):
+                continue
+            self.session.call('/diyTask/finish/' + str(task['taskId']), method='POST',
+                              write=True, before_submit=before_submit)
+            done += 1
+        prizes, messages = [], []
+        if done:
+            messages.append(f'已完成{done}个免费任务')
+        _tasks, lottery = self._discover()
+        if kind == 'draw' or (kind == 'action' and self.auto_draw):
+            for component in lottery:
+                data = self.session.diy_remain(component) or {}
+                remain = data.get('remain') if isinstance(data, dict) else None
+                for _ in range(min(remain or 0, 5)):
+                    try:
+                        drawn = self.session.diy_draw(component, before_submit=before_submit)
+                    except ActivityError as error:
+                        if error.code == 'NOT_WON':
+                            messages.append('抽奖未中奖，已停止')
+                            break
+                        raise
+                    rows_drawn = drawn if isinstance(drawn, list) else []
+                    name = rows_drawn[0].get('prizeName') if rows_drawn and isinstance(rows_drawn[0], dict) else ''
+                    if not name:
+                        messages.append('抽奖未中奖，已停止')
+                        break
+                    prizes.append({'name': str(name), 'status': '已中奖'})
+        observation = self.observe()
+        return {'done': observation['done'],
+                'message': '；'.join(messages) or '无可自动完成的免费任务。',
+                'prizes': prizes, 'observation': observation}
