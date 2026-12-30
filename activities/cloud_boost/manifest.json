@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "cloud-boost",
+  "version": "1.0.0",
+  "title": "移动云盘·补领收益",
+  "module": "activities.cloud_boost.plugin",
+  "home": "/cloud-boost",
+  "temporary": false,
+  "navigation": "main"
+}

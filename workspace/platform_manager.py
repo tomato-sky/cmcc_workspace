@@ -75,6 +75,8 @@ BUILTIN_CLEANUP = {
     'game-fee': {'storage_keys': ('game-fee',), 'storage_prefixes': (), 'credential_scopes': ()},
     'aigou-seckill': {'storage_keys': ('aigou-seckill',), 'storage_prefixes': (), 'credential_scopes': ()},
     'lucky-three': {'storage_keys': ('lucky-three',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'lingxi-welfare': {'storage_keys': ('lingxi-welfare',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'cloud-boost': {'storage_keys': ('cloud-boost',), 'storage_prefixes': (), 'credential_scopes': ()},
     'cloud-tasks': {
         'storage_keys': ('cloud-tasks',),
         'storage_prefixes': (),

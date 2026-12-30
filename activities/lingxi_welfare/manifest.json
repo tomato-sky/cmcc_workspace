@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "lingxi-welfare",
+  "version": "1.0.0",
+  "title": "灵犀福利官",
+  "module": "activities.lingxi_welfare.plugin",
+  "home": "/lingxi-welfare",
+  "temporary": false,
+  "navigation": "main"
+}
