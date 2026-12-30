@@ -415,6 +415,9 @@ class MonthlyCouponScheduler:
             for account in accounts:
                 if account['status'] != 'active':
                     continue
+                province = str(account.get('province_code') or '')
+                if province and province not in ('851', '0851'):
+                    continue  # 贵州限定：已知非贵州号自动跳过
                 login_id = account['id']
                 record = self.data['accounts'].get(login_id)
                 if record is None or not record['auto_enabled']:

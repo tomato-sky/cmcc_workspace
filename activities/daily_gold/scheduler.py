@@ -13,6 +13,9 @@ from workspace.accounts.storage import LoginStorageError
 from workspace.feature_runtime import bind_regular_executor, feature_running, shutdown_regular_executor
 from workspace.http_transport import RequestException
 from .client import DailyGoldClient, DailyGoldError, DEFAULT_CAMPAIGN, campaign_config
+from activities.activity_common.region import account_region, region_applicable
+
+REGION = {'label': '贵州移动', 'provinces': ('851',)}
 
 SCOPE = 'daily-gold'
 DEFAULT_SETTINGS = {'enabled': True, 'start_time': '00:00:01', 'repeat_count': 5, 'interval_seconds': 1}
@@ -410,6 +413,8 @@ class DailyGoldScheduler:
             login_id = account['id']
             if account['status'] != 'active':
                 continue
+            if region_applicable(REGION, account_region(account)) is False:
+                continue  # 贵州限定：已知非贵州号自动跳过，不再探测官方
             if self.busy_login(login_id):
                 if previous.get(login_id) not in (None, 'active'):
                     with self.lock:
