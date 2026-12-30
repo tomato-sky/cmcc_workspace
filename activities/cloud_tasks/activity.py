@@ -42,6 +42,8 @@ CLICK_PATH = '/ycloud/signin/task/click'
 RECEIVE_PATH = '/ycloud/signin/page/receiveV3'
 EXPANSION_PATH = '/ycloud/signin/page/receiveTaskExpansion'
 SURVEY_CODE_PATH = '/ycloud/signin/page/getCode'
+FUNAI_PAGE_MODULE_PATH = '/ycloud/funai/api/page/getmodule'
+FUNAI_TIMED_MODULE_PATH = '/ycloud/funai/api/timed/getmodule'
 SIGN_SALT = 'sekaMdYYLIZfbCfm'
 
 AUTOMATED_TASK_IDS = frozenset((106, 118, 409, 434, 522, 547, 604, 607, 609, 619, 620))
@@ -58,7 +60,8 @@ CLOUD_DEPENDENCY_EXCLUSIONS = {
     585: '需要原生 AI 相机拍照与任务回传',
 }
 
-_READ_ONLY_PATHS = frozenset((TIMESTAMP_PATH, LOGIN_PATH, STATE_PATH, TASKS_PATH, SPEC_TOKEN_PATH, SURVEY_CODE_PATH))
+_READ_ONLY_PATHS = frozenset((TIMESTAMP_PATH, LOGIN_PATH, STATE_PATH, TASKS_PATH, SPEC_TOKEN_PATH, SURVEY_CODE_PATH,
+                             FUNAI_PAGE_MODULE_PATH, FUNAI_TIMED_MODULE_PATH))
 _AUTH_ERROR_CODES = frozenset({-1, 401, 403, 1001, 2001, 40001, 40003})
 _DEVICE_REJECT_HINTS = ('设备', 'device', '风控', '风险', '安全校验')
 
@@ -314,10 +317,18 @@ class CloudActivityClient:
         if response.status_code == 401:
             if read_only and allow_recover and self.cache is not None and hasattr(session, '_credential_binding'):
                 if self.cache.recover(session):
-                    session.headers.update(self._base_headers())
-                    if session.cookies.get('jwtToken') and 'jwtToken' not in session.headers:
-                        session.headers['jwtToken'] = session.cookies.get('jwtToken')
-                    return self._raw_request(session, method, path, payload, headers=None, allow_recover=False)
+                    if headers is None:
+                        session.headers.update(self._base_headers())
+                        if session.cookies.get('jwtToken') and 'jwtToken' not in session.headers:
+                            session.headers['jwtToken'] = session.cookies.get('jwtToken')
+                        return self._raw_request(session, method, path, payload, headers=None, allow_recover=False)
+                    retry_headers = dict(headers)
+                    jwt = session.headers.get('jwtToken') or session.cookies.get('jwtToken')
+                    if jwt:
+                        retry_headers['jwtToken'] = jwt
+                        if 'jwttoken' in retry_headers:
+                            retry_headers['jwttoken'] = jwt
+                    return self._raw_request(session, method, path, payload, headers=retry_headers, allow_recover=False)
             raise CheckinError('云盘活动会话已失效，请重新查询。', 'CLOUD_LOGIN_REQUIRED', 401, uncertain=not read_only)
 
         if response.status_code != 200:
@@ -332,16 +343,24 @@ class CloudActivityClient:
             raise CheckinError('云盘响应必须为 JSON 对象。', 'UPSTREAM_FORMAT', 409, uncertain=not read_only)
 
         code = result.get('code')
-        if type(code) is not int or code != 0:
+        if not ((type(code) is int and code == 0) or code == '0'):
             msg = str(result.get('msg') or result.get('message') or '')
             auth_hint = code in _AUTH_ERROR_CODES or any(w in msg for w in ('登录', '失效', '过期', 'token', 'JWT'))
             if read_only and allow_recover and auth_hint and self.cache is not None and hasattr(session, '_credential_binding'):
                 if self.cache.recover(session):
-                    session.headers.update(self._base_headers())
-                    if session.cookies.get('jwtToken') and 'jwtToken' not in session.headers:
-                        session.headers['jwtToken'] = session.cookies.get('jwtToken')
-                    return self._raw_request(session, method, path, payload, headers=None, allow_recover=False)
-            safe = str(code) if type(code) is int and re.fullmatch(r'-?\d{1,8}', str(code)) else '未知'
+                    if headers is None:
+                        session.headers.update(self._base_headers())
+                        if session.cookies.get('jwtToken') and 'jwtToken' not in session.headers:
+                            session.headers['jwtToken'] = session.cookies.get('jwtToken')
+                        return self._raw_request(session, method, path, payload, headers=None, allow_recover=False)
+                    retry_headers = dict(headers)
+                    jwt = session.headers.get('jwtToken') or session.cookies.get('jwtToken')
+                    if jwt:
+                        retry_headers['jwtToken'] = jwt
+                        if 'jwttoken' in retry_headers:
+                            retry_headers['jwttoken'] = jwt
+                    return self._raw_request(session, method, path, payload, headers=retry_headers, allow_recover=False)
+            safe = str(code) if re.fullmatch(r'-?\d{1,8}', str(code)) else '未知'
             if path in (SIGN_PATH, RECEIVE_PATH, INITIALIZE_PATH) and any(h in msg.lower() for h in _DEVICE_REJECT_HINTS):
                 raise CheckinError(f'云盘设备校验未通过（code={safe}），需要刷新设备档案。', 'DEVICE_REJECTED', 409)
             if auth_hint:
@@ -351,6 +370,23 @@ class CloudActivityClient:
 
     def _request(self, method: str, path: str, payload=None, *, headers=None) -> dict:
         return self._raw_request(self.session, method, path, payload, headers=headers)
+
+    def spec_token(self, source_id: str) -> str:
+        """Issue one official SSO ticket for a market activity source."""
+        if not isinstance(source_id, str) or not re.fullmatch(r'\d{4,8}', source_id):
+            raise CheckinError('云盘活动来源编号格式不正确。', 'UPSTREAM_FORMAT', 409)
+        signed = self._signed_headers(self.session)
+        token = self._request('GET', SPEC_TOKEN_PATH,
+                              {'targetSourceId': source_id}, headers=signed).get('result')
+        if not isinstance(token, str) or not token.strip() or any(ch in token for ch in '\r\n;&#'):
+            raise CheckinError('云盘活动换票未获得有效凭据。', 'UPSTREAM_FORMAT', 409)
+        return token
+
+    def market_request(self, method: str, path: str, payload=None, *, headers=None):
+        """Request a ycloud market activity endpoint in this cloud session."""
+        if not isinstance(path, str) or not path.startswith('/ycloud/'):
+            raise CheckinError('未核验的云盘活动接口，未发送请求。', 'UPSTREAM_FORMAT', 409)
+        return self._request(method, path, payload, headers=headers).get('result')
 
     def state(self) -> tuple[dict, bool]:
         data = self._request('GET', STATE_PATH, {'client': 'app'}).get('result')
@@ -513,11 +549,7 @@ class CloudActivityClient:
             raise CheckinError('云盘 H5 任务主机与官方配置不匹配。', 'UPSTREAM_FORMAT', 409)
         if '#ssoToken#' not in url:
             return url
-        signed = self._signed_headers(self.session)
-        token = self._request('GET', SPEC_TOKEN_PATH, {'targetSourceId': source}, headers=signed).get('result')
-        if not isinstance(token, str) or not token.strip() or any(ch in token for ch in '\r\n;&#'):
-            raise CheckinError('云盘 H5 入口换票未获得有效凭据。', 'UPSTREAM_FORMAT', 409)
-        return url.replace('#ssoToken#', token)
+        return url.replace('#ssoToken#', self.spec_token(source))
 
     def open_task_page(self, task: dict) -> None:
         url = self.official_task_entry(task)

@@ -512,6 +512,27 @@ class CloudAiClient:
             'model_type': result.get('modelType') or '',
         }
 
+    def chat_once(self, prompt: str, *, before_send=None) -> dict:
+        """Send one real free-model chat and verify the completed reply.
+
+        This is the generic counterpart of chat_check for other official
+        cloud activities.  It does not claim any cloud-task journal entry;
+        callers must reconcile their own official completion state.
+        """
+        if self.accredit()['authStatus'] != 1:
+            raise CloudTaskUnavailable('云盘 AI 助手尚未真实授权，未发送对话。')
+        body, _model = self._chat_body(prompt, self.config())
+        if before_send is not None:
+            before_send()
+        reply = self._chat_request(body)
+        if not reply['completed'] and reply['dialogue_id']:
+            reply = self._poll_reply(reply['dialogue_id'], prompt)
+        if not reply['completed'] or not reply['answer'].strip() \
+                or not reply['dialogue_id'] or not reply['session_id']:
+            raise CheckinError('云盘 AI 助手未确认实际完整回答，未重复提问。',
+                               'RESULT_UNCERTAIN', 409, uncertain=True)
+        return reply
+
     def chat_check(self, task: dict, *, before_send=None) -> dict:
         if not isinstance(task, dict) or task.get('id') != 609:
             raise CheckinError('未核验的云盘 AI 问答任务。', 'UPSTREAM_FORMAT', 409)

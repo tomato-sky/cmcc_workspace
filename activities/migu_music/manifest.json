@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "migu-music",
+  "version": "1.0.0",
+  "title": "咪咕音乐",
+  "module": "activities.migu_music.plugin",
+  "home": "/migu-music",
+  "temporary": false,
+  "navigation": "main"
+}

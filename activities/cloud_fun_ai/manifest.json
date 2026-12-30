@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "cloud-fun-ai",
+  "version": "1.0.0",
+  "title": "移动云盘·趣玩AI",
+  "module": "activities.cloud_fun_ai.plugin",
+  "home": "/cloud-fun-ai",
+  "temporary": true,
+  "navigation": "main"
+}
