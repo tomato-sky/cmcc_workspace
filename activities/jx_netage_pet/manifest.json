@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "jx-netage-pet",
+  "version": "1.0.0",
+  "title": "网龄萌宠·江西专用",
+  "module": "activities.jx_netage_pet.plugin",
+  "home": "/jx-netage-pet",
+  "temporary": false,
+  "navigation": "main"
+}

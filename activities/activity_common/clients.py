@@ -555,6 +555,66 @@ class DiyActivityClient:
                 'prizes': prizes, 'observation': observation}
 
 
+def parse_diy_entry(value):
+    """(activity_id, entry_url) from a user-configured official DIY entry.
+
+    Accepts a bare activity id or an https://wx.10086.cn/qwhdhub/
+    diy-client/<id> URL (query kept, e.g. A_C_CODE). Returns (None, '')
+    for anything else so callers can report the blocker instead of
+    guessing an endpoint.
+    """
+    text = str(value or '').strip()
+    if re.fullmatch(r'\d{6,}', text):
+        return text, f'{QWHD_BASE}/diy-client/{text}'
+    match = re.fullmatch(
+        r'https://wx\.10086\.cn/qwhdhub/diy-client/(\d{6,})(?:\?[^\s#]*)?',
+        text)
+    if match:
+        return match[1], text
+    return None, ''
+
+
+class ConfigurableDiyClient:
+    """DIY activity whose official entry is not publicly documented.
+
+    The entry URL is a user setting (``entry_url``); once configured the
+    task/lottery components are discovered from the official page config
+    at runtime exactly like DiyActivityClient. Until then every run
+    fails loudly with the blocker — never a fabricated success.
+    """
+
+    def __init__(self, context, *, title):
+        self.context = context
+        self.title = title
+        settings = getattr(context, 'settings', {}) or {}
+        activity_id, entry = parse_diy_entry(settings.get('entry_url'))
+        self.activity_id, self.entry = activity_id, entry
+        self.inner = None
+        if activity_id:
+            self.inner = DiyActivityClient(
+                context, activity_id=activity_id, entry=entry,
+                auto_draw=bool(settings.get('auto_draw', True)))
+
+    def _require(self):
+        if self.inner is None:
+            raise ActivityError(
+                f'{self.title}官方入口未配置：公开渠道未查到该活动协议，'
+                '请在本页「自动设置」填入官方活动页链接'
+                '（wx.10086.cn/qwhdhub/diy-client/…）后手动运行确认；'
+                '配置前不会自动执行，也不会记为完成。',
+                'ENTRY_NOT_CONFIGURED', 409)
+        return self.inner
+
+    def connect(self):
+        return self._require().connect()
+
+    def observe(self):
+        return self._require().observe()
+
+    def perform(self, kind, payload, before_submit):
+        return self._require().perform(kind, payload, before_submit)
+
+
 CANVAS_BASE = '/coc3/coc3-market-activity/cmpp-manage'
 
 
