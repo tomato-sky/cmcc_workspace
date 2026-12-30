@@ -35,11 +35,102 @@ MARK_ENTRY = QWHD_BASE + '/qwhdmark/1021122301'
 
 def _snapshot(provider):
     value = provider()
-    if (not isinstance(value, dict) or not isinstance(value.get('cookie'), str)
-            or not re.search(r'(?i)(?:^|;)\\s*JSESSIONID=', value['cookie'])
-            or not re.fullmatch(r'1[3-9]\\d{9}', str(value.get('phone', '')))):
-        raise ActivityError('共享 APP 登录不可用，请在账号管理重新登录。', 'APP_LOGIN_REQUIRED', 401)
+    if not isinstance(value, dict):
+        # activity_credentials() returns None for a missing account and for
+        # one whose shared APP status is no longer active.
+        raise ActivityError(
+            '共享账号不存在、已退出或 APP 登录状态需重新验证，'
+            '请在账号管理恢复登录。', 'APP_LOGIN_REQUIRED', 401)
+    if value.get('primary_status') == 'login_required':
+        raise ActivityError(
+            '共享 APP 登录已被官方判定失效，请在账号管理重新登录。',
+            'APP_LOGIN_REQUIRED', 401)
+    if not re.fullmatch(r'1[3-9]\d{9}', str(value.get('phone', ''))):
+        raise ActivityError(
+            '共享账号缺少有效手机号，凭据不完整，请在账号管理重新登录。',
+            'APP_LOGIN_REQUIRED', 401)
+    if (not isinstance(value.get('cookie'), str)
+            or not re.search(r'(?i)(?:^|;)\s*JSESSIONID=', value['cookie'])):
+        raise ActivityError(
+            '共享 APP 凭据缺少 JSESSIONID 会话，请在账号管理重新登录。',
+            'APP_LOGIN_REQUIRED', 401)
     return {**value, 'profile': dict(value.get('profile') or {})}
+
+
+# SSO rejection codes that mean the shared APP cookie itself may be stale:
+# refresh it once (host recover hook) and retry the exchange with the fresh
+# snapshot, exactly like the older coupon/member-benefits clients. Format,
+# network and rate-limit failures never trigger an APP refresh.
+_RECOVERABLE_CODES = frozenset({
+    'APP_LOGIN_REQUIRED', 'ACTIVITY_LOGIN_REQUIRED', 'SESSION_EXPIRED',
+    'ACCOUNT_MISMATCH',
+})
+
+
+def _recover_hook(context):
+    recover = getattr(context, 'recover', None)
+    if recover is not None:
+        return recover
+    app = getattr(context, 'app', None)
+    if app is not None:
+        return app.extensions.get('app_identity_recover')
+    return None
+
+
+def _refresh_app_once(context, snapshot, state):
+    """Force-refresh the shared APP credential at most once per connect."""
+    if state.get('recovered'):
+        return False
+    recover = _recover_hook(context)
+    if recover is None or not isinstance(snapshot, dict) \
+            or not snapshot.get('phone'):
+        return False
+    state['recovered'] = True
+    try:
+        recover({**snapshot, 'id': context.login_id})
+    except Exception as error:
+        required = bool(getattr(error, 'login_required', False))
+        raise ActivityError(
+            f'自动刷新共享 APP 凭据失败：{error}',
+            'APP_LOGIN_REQUIRED' if required else 'APP_CREDENTIAL_REFRESH_FAILED',
+            401 if required else 502) from error
+    return True
+
+
+def _prepared_snapshot(context, state):
+    """Snapshot for connect, auto-refreshing a broken APP credential once."""
+    try:
+        return _snapshot(context.provider)
+    except ActivityError as error:
+        raw = context.provider()
+        if not _refresh_app_once(context, raw, state):
+            raise
+        try:
+            return _snapshot(context.provider)
+        except ActivityError as retry_error:
+            raise ActivityError(
+                f'{retry_error}（已自动刷新 APP 凭据一次仍不可用）',
+                retry_error.code, retry_error.status) from error
+
+
+def _initialize_with_recovery(context, state, session, authenticate):
+    """Run an SSO exchange; on auth rejection refresh APP cookie and retry.
+
+    The snapshot is re-read from the provider for every attempt so a
+    credential rotation between connect and cache recovery is honoured.
+    """
+    snapshot = _prepared_snapshot(context, state)
+    try:
+        return authenticate(snapshot)
+    except (ActivityError, CheckinError) as error:
+        if getattr(error, 'code', '') not in _RECOVERABLE_CODES \
+                and getattr(error, 'status', None) != 401:
+            raise
+        if not _refresh_app_once(context, snapshot, state):
+            raise
+        session.cookies.clear()
+        session.headers.pop('phone', None)
+        return authenticate(_snapshot(context.provider))
 
 
 class Coc3Session:
@@ -65,19 +156,25 @@ class Coc3Session:
 
     @contextmanager
     def connect(self):
-        self.snapshot = _snapshot(self.context.provider)
+        state = {}
+        self.snapshot = _prepared_snapshot(self.context, state)
         snapshot = {**self.snapshot, 'id': self.context.login_id}
         session = self.session_factory()
         self.session = session
         session.headers.update({'User-Agent': APP_UA, 'Origin': COC3_ORIGIN,
                                 'Referer': self.entry, 'Accept': 'application/json'})
+
+        def initialize():
+            return _initialize_with_recovery(
+                self.context, state, session,
+                lambda snap: self._login(session, {**snap, 'id': self.context.login_id}))
+
         try:
             if self.context.cache is None:
-                self._login(session, snapshot)
+                initialize()
             else:
                 self.context.cache.connect(SESSION_SCOPE, snapshot, session,
-                                           lambda: self._login(session, snapshot),
-                                           headers=('phone',))
+                                           initialize, headers=('phone',))
             yield self
             if self.context.cache is not None:
                 self.context.cache.sync(session)
@@ -157,7 +254,7 @@ class QwhdSession:
         if self.scope == QWHD_SCOPE:
             return self.auth._authenticate(client, snapshot)
         page = self.auth._follow(client, self.entry, source='活动入口')
-        match = re.search(r"var\\s+loginPath\\s*=\\s*['\"]([^'\"]+)['\"]", page.text)
+        match = re.search(r"var\s+loginPath\s*=\s*['\"]([^'\"]+)['\"]", page.text)
         if not match or not match[1].startswith('/appTokenLogin?sid='):
             raise ActivityError('活动未返回 APP 登录入口。', 'APP_SSO_ENTRY')
         self.auth._current(snapshot)
@@ -210,18 +307,26 @@ class QwhdSession:
 
     @contextmanager
     def connect(self):
-        snapshot = _snapshot(self.context.provider)
+        state = {}
+        snapshot = _prepared_snapshot(self.context, state)
         self.snapshot = snapshot
         client = self.auth.session_factory()
         self.session = client
         client.headers.update({'User-Agent': APP_UA, 'Origin': QWHD_ORIGIN, 'Referer': self.entry})
+
+        def initialize():
+            def authenticate(snap):
+                self.snapshot = snap
+                return self._authenticate(client, snap)
+            return _initialize_with_recovery(self.context, state, client, authenticate)
+
         try:
             try:
                 if self.context.cache is None:
-                    self._authenticate(client, snapshot)
+                    initialize()
                 else:
                     self.context.cache.connect(self.scope, {**snapshot, 'id': self.context.login_id},
-                                               client, lambda: self._authenticate(client, snapshot))
+                                               client, initialize)
             except CheckinError as error:
                 raise ActivityError(str(error), error.code, error.status,
                                     uncertain=error.uncertain) from error
