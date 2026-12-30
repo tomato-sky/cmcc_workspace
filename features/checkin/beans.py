@@ -8,6 +8,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 import hashlib
+import re
 from threading import RLock
 import time
 from urllib.parse import urljoin, urlsplit
@@ -269,6 +270,39 @@ def _catalog(client, session):
     }
 
 
+AUTO_EXCHANGE_MIN_FACE = Decimal('1')
+AUTO_EXCHANGE_MAX_PER_RUN = 8
+
+
+def prize_face_value(name):
+    match = re.search(r'(\d+(?:\.\d+)?)\s*元', str(name or ''))
+    return Decimal(match.group(1)) if match else None
+
+
+def plan_auto_exchange(prizes, balance):
+    """Top-down phone-credit picks: 5→2→1.5→1 元, skip 0.5 元 and 加赠券.
+
+    Only prizes the catalog already marks available (stock above the floor,
+    inside the daily window) and affordable with the current balance are
+    eligible.  Pure function so the strategy is unit-testable offline.
+    """
+    balance = Decimal(str(balance))
+    picks = []
+    for prize in prizes:
+        if prize.get('category') != 'phone' or prize.get('state') != 'available':
+            continue
+        if '加赠' in str(prize.get('name') or ''):
+            continue
+        face = prize_face_value(prize.get('name'))
+        if face is None or face < AUTO_EXCHANGE_MIN_FACE:
+            continue
+        if Decimal(str(prize.get('cost') or '0')) > balance:
+            continue
+        picks.append((face, prize))
+    picks.sort(key=lambda item: (-item[0], Decimal(str(item[1]['cost']))))
+    return [prize for _face, prize in picks]
+
+
 class CheckinBeans:
     def __init__(self, scheduler, storage, query=None, video_factory=None, cloud_factory=None,
                  migu_factory=None, baidu_map_factory=None, taobao_factory=None, cainiao_factory=None,
@@ -302,6 +336,16 @@ class CheckinBeans:
             except LoginStorageError as error:
                 self.load_error = str(error)
         self.running = set()
+        self.auto_exchange_running = set()
+        self.auto_exchange = {'enabled': False, 'records': {}}
+        if storage and not self.load_error:
+            try:
+                saved_auto = storage.load_activity_data('checkin-auto-exchange')
+            except LoginStorageError:
+                saved_auto = None
+            if isinstance(saved_auto, dict):
+                self.auto_exchange.update(
+                    {k: saved_auto[k] for k in self.auto_exchange if k in saved_auto})
         self.updating_logins = set()
         self.login_maintenance = None
         self.executor, self._owns_executor = bind_regular_executor(
@@ -481,6 +525,109 @@ class CheckinBeans:
         with self.lock:
             return {'records': deepcopy(self.data), 'running': sorted(self.running), 'accounts': self.scheduler.accounts()}
 
+    # -- AI豆自动顶格兑换（默认关） -----------------------------------------
+    def auto_exchange_status(self):
+        with self.lock:
+            return {'enabled': bool(self.auto_exchange.get('enabled')),
+                    'records': deepcopy(self.auto_exchange.get('records', {})),
+                    'running': sorted(self.auto_exchange_running),
+                    'strategy': '开启后每日任务后按 5→2→1.5→1 元顶格兑换话费券，'
+                                '跳过 0.5 元与充值加赠券；库存/余额以官方目录为准，'
+                                '每期每件只兑一次，结果不确定不重放。'}
+
+    def _save_auto_exchange(self):
+        if self.storage and not self.load_error:
+            self.storage.save_activity_data('checkin-auto-exchange', self.auto_exchange)
+
+    def update_auto_exchange(self, enabled):
+        if not isinstance(enabled, bool):
+            raise CheckinError('自动兑换开关必须是布尔值。', 'INVALID_SETTINGS', 400)
+        with self.lock:
+            self.auto_exchange['enabled'] = enabled
+            self._save_auto_exchange()
+        if enabled:
+            self.queue_auto_exchange()
+        return self.auto_exchange_status()
+
+    def queue_auto_exchange(self, login_id=None, *, bypass_daily=False):
+        if not self.auto_exchange.get('enabled') and not bypass_daily:
+            return 0
+        today = self.scheduler.now().date().isoformat()
+        queued = 0
+        for account in self.scheduler.accounts():
+            key = account['id']
+            if account['status'] != 'active' or login_id and key != login_id:
+                continue
+            with self.lock:
+                if key in self.auto_exchange_running or key in self.running:
+                    continue
+                record = self.auto_exchange.get('records', {}).get(key, {})
+                if not bypass_daily and record.get('date') == today:
+                    continue
+                self.auto_exchange_running.add(key)
+            self.executor.submit(self._perform_auto_exchange, key)
+            queued += 1
+        return queued
+
+    def _perform_auto_exchange(self, login_id):
+        today = self.scheduler.now().date().isoformat()
+        exchanged, skipped = [], set()
+        message = ''
+        try:
+            for _ in range(AUTO_EXCHANGE_MAX_PER_RUN):
+                state = self.run(login_id)
+                if state.get('pending'):
+                    message = '上次操作结果待核实，自动兑换已暂停。'
+                    break
+                month = state['server_time'][:7]
+                with self.lock:
+                    done = {row['id'] for row in
+                            self.auto_exchange.get('records', {}).get(login_id, {})
+                            .get('exchanged', []) if row.get('month') == month}
+                picks = [p for p in plan_auto_exchange(state['prizes'], state['balance'])
+                         if p['id'] not in done and p['id'] not in skipped]
+                if not picks:
+                    message = (f"已顶格兑换 {len(exchanged)} 张，余额 {state['balance']} AI 豆"
+                               if exchanged else
+                               f"暂无可顶格兑换的话费券，余额 {state['balance']} AI 豆")
+                    break
+                pick = picks[0]
+                try:
+                    result = self.run(login_id, kind='redeem',
+                                      item_id=pick['id'], cost=pick['cost'])
+                except CheckinError as error:
+                    if error.uncertain:
+                        message = f"{pick['name']} 兑换结果待核实，已停止自动兑换。"
+                        if self.notify is not None:
+                            self.notify.notify_failure(login_id, 'AI豆自动兑换', message)
+                        break
+                    skipped.add(pick['id'])  # sold out / rejected: try next tier
+                    continue
+                exchanged.append({'id': pick['id'], 'name': pick['name'],
+                                  'cost': pick['cost'], 'month': month, 'date': today})
+                if self.notify is not None:
+                    self.notify.record_event(login_id, 'AI豆自动兑换',
+                                             f"已兑 {pick['name']}（{pick['cost']} AI 豆）")
+                if getattr(self, 'ledger', None) is not None:
+                    self.ledger.record(login_id, 'AI豆兑换', pick['name'],
+                                       amount=prize_face_value(pick['name']),
+                                       unit='元', category='phone_coupon')
+            else:
+                message = f'已达单次自动兑换上限 {AUTO_EXCHANGE_MAX_PER_RUN} 张。'
+        except CheckinError as error:
+            message = str(error)
+            if self.notify is not None:
+                self.notify.record_event(login_id, 'AI豆自动兑换', message, ok=False)
+        finally:
+            with self.lock:
+                records = self.auto_exchange.setdefault('records', {})
+                record = records.setdefault(login_id, {'exchanged': []})
+                record.update(date=today, message=message,
+                              checked_at=self.scheduler.now().isoformat())
+                record['exchanged'] = (record.get('exchanged', []) + exchanged)[-50:]
+                self._save_auto_exchange()
+                self.auto_exchange_running.discard(login_id)
+
     def _record(self, login_id, **values):
         with self.lock:
             updated = deepcopy(self.data)
@@ -533,6 +680,7 @@ class CheckinBeans:
                 if auth_failed:
                     self.queue(login_id)
             self.queue(automatic=True)
+            self.queue_auto_exchange()
 
     def _refresh_tasks_after_browse(self, login_id, client, session, task_id, day_stamp):
         tasks, _ = _tasks(client, session)
@@ -749,3 +897,8 @@ class CheckinBeans:
         finally:
             with self.lock:
                 self.running.discard(login_id)
+            if (self.auto_exchange.get('enabled')
+                    and self.data.get(login_id, {}).get('state') in ('completed', 'partial')):
+                # Beans earned by today's tasks should be exchangeable today;
+                # catalog state + per-period records keep this idempotent.
+                self.queue_auto_exchange(login_id, bypass_daily=True)

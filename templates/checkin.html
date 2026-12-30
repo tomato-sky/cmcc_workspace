@@ -6,6 +6,7 @@
   <link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/checkin.css">
   <script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/checkin.js" defer></script><script src="/static/checkin-teams.js" defer></script>
   <script src="/static/checkin-beans.js" defer></script>
+  <script src="/static/auto-exchange.js" defer></script>
   {% if config.get('PARTNER_LOGINS_ENABLED') %}<script src="/static/partner-logins.js" defer></script>{% endif %}
   <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
   <script src="/static/mobile.js?v=mobile-1" defer></script>
@@ -125,6 +126,12 @@
         <p>覆盖全部有效账号，按自动签到配置时间开始检查，晚启动会补做。</p>
         <div class="checkin-beans-run-actions"><button id="checkin-beans-run" class="primary" type="button">执行当前账号</button><button id="checkin-beans-run-all" class="secondary" type="button">执行全部账号</button></div>
         <p id="checkin-beans-run-status" role="status">等待今日自动检查</p>
+      </section>
+      <section class="checkin-beans-automation" aria-label="AI豆自动顶格兑换">
+        <h3>自动顶格兑换</h3>
+        <label><input id="checkin-auto-exchange-enabled" type="checkbox" role="switch"> 开启自动兑换（默认关）</label>
+        <p id="checkin-auto-exchange-status" role="status">正在读取设置…</p>
+        <div class="checkin-beans-run-actions"><button id="checkin-auto-exchange-run" class="secondary" type="button">立即顶格兑换全部账号</button></div>
       </section>
       <details class="checkin-beans-rules"><summary>领取与兑换规则</summary><p>每天从自动签到配置时间开始检查，晚启动补做未完成任务。自动执行已接入任务，并领取官方确认可领取的奖励。新增或恢复登录的有效账号自动纳入。</p><p>AI 豆月底清零；官方每天 08:00 补充兑换库存，兑换后可在「我的卡券」查看。</p></details>
     </aside>

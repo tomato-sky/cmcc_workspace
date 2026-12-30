@@ -29,6 +29,7 @@ import {
   runCheckinBeansTasks,
   submitCheckinBeansOp,
 } from '../../api/checkin';
+import { AutoExchangeCard } from './AutoExchangeCard';
 import type {
   CheckinAccountRow,
   CheckinBeanPrize,
@@ -375,6 +376,8 @@ export function BeansTab({
         title={statusMessage}
         description={runStatus}
       />
+
+      <AutoExchangeCard />
 
       {subView === 'tasks' ? (
         <Flex vertical gap={12}>

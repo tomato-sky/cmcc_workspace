@@ -158,6 +158,27 @@ def register_checkin(app, coordinator, *, database, credential_cache, regular_ex
         except CheckinError as error:
             return jsonify(error=str(error), code=error.code, uncertain=error.uncertain), error.status
 
+    @app.route('/api/checkin/beans/auto-exchange', methods=['GET', 'POST'])
+    def checkin_auto_exchange():
+        if request.method == 'GET':
+            return jsonify(checkin_beans.auto_exchange_status())
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(error='请提供自动兑换设置。'), 400
+        try:
+            if 'enabled' in payload:
+                return jsonify(checkin_beans.update_auto_exchange(payload['enabled']))
+            if payload.get('run'):
+                login_id = payload.get('login_id')
+                if login_id is not None and (not isinstance(login_id, str)
+                                             or unified.get_id(login_id) is None):
+                    return jsonify(error='请选择有效共享账号。'), 400
+                queued = checkin_beans.queue_auto_exchange(login_id, bypass_daily=True)
+                return jsonify(queued=queued, **checkin_beans.auto_exchange_status())
+        except CheckinError as error:
+            return jsonify(error=str(error), code=error.code), error.status
+        return jsonify(error='请提供 enabled 开关或 run 执行参数。'), 400
+
     @app.post('/api/checkin/teams/awards')
     def checkin_team_awards():
         return jsonify(queued=checkin_teams.queue_awards(immediate=True))
