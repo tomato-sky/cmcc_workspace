@@ -88,6 +88,11 @@ BUILTIN_CLEANUP = {
         'storage_prefixes': (),
         'credential_scopes': ('cloud:activity', 'cloud:file', 'cloud:ai'),
     },
+    'zhouzhou-rights': {'storage_keys': ('zhouzhou-rights',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'daily-gift': {'storage_keys': ('daily-gift',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'lucky-spin': {'storage_keys': ('lucky-spin',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'ai-try': {'storage_keys': ('ai-try',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'aim-family': {'storage_keys': ('aim-family',), 'storage_prefixes': (), 'credential_scopes': ()},
 }
 
 

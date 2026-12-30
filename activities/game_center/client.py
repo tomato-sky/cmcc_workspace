@@ -12,13 +12,17 @@ from recharge.cmcc import SHANGHAI
 
 ENTRY = 'https://wx.10086.cn/qwhdhub/diy-client/1126086939?A_C_CODE=pXMkQhEmZ7&channelId=P00000119581'
 COMPONENT = '50HQAg0-9YaSW4St7MDT'
+SECKILL_COMPONENT = '50E3cC0-lD5Gw0gMrrZ9'
+# Saturday seckill sessions (10:00/12:00/14:00), 10 coins each; each
+# session carries its own lottery activity id.
+SECKILL_SESSIONS = {10: 1026082965, 12: 1726082940, 14: 1826082943}
 
 SPEC = {
     'id': 'game-center', 'title': '周六游戏中心', 'period': 'day', 'auto_kind': 'action',
-    'actions': {'action': '打卡+代币任务', 'draw': '游戏币抽奖'},
+    'actions': {'action': '打卡+代币任务', 'draw': '游戏币抽奖', 'seckill': '周六秒杀场'},
     'default_enabled': True, 'start_time': '08:05', 'repeatable': True,
     'start_at': None, 'end_at': None,
-    'note': '抽奖10游戏币/次，仅周六12:00后自动抽，未中即停；游戏币31天周期清零。',
+    'note': '抽奖10游戏币/次，仅周六12:00后自动抽，未中即停；周六10/12/14点另有秒杀场（10币/次，手动参与）；游戏币31天周期清零。',
     'extra_settings': {'auto_draw': ('bool', True, '周六12:00后自动抽奖'),
                        'max_draws': ('int', 5, '单次最多抽奖次数')},
 }
@@ -86,6 +90,41 @@ class GameCenterClient:
             prizes.append({'name': str(name), 'status': '已中奖'})
         return prizes, (f'已抽{len(prizes)}次' if prizes else '游戏币不足10个，未抽奖。')
 
+    def _seckill(self, before_submit):
+        now = datetime.now(SHANGHAI)
+        hour = next((h for h in SECKILL_SESSIONS
+                     if now.weekday() == 5 and h <= now.hour < h + 1), None)
+        if hour is None:
+            return [], '当前不在周六10/12/14点秒杀场次内，未提交。'
+        state = self._load()
+        coins = state['remain'].get('remainGameVal') or 0
+        if not isinstance(coins, int) or coins < 10:
+            return [], '游戏币不足10个，未参与秒杀。'
+        coupons = self.session.call(
+            '/diyLottery/querySeckillCoupons',
+            {'componentId': SECKILL_COMPONENT,
+             'activityId': SECKILL_SESSIONS[hour]}, method='POST') or []
+        coupon = next((c for c in coupons if isinstance(c, dict)
+                       and c.get('id') is not None), None)
+        if coupon is None:
+            return [], '官方未下发本场秒杀奖品，未提交。'
+        try:
+            data = self.session.call('/api/seckill/lotterySafely', {
+                'componentId': SECKILL_COMPONENT, 'prizeCode': coupon['id'],
+                'activityId': SECKILL_SESSIONS[hour],
+            }, method='POST', write=True, before_submit=before_submit)
+        except ActivityError as error:
+            if error.code == 'NOT_WON' or '未中' in str(error):
+                return [], f'{hour}:00秒杀未中奖，已停止。'
+            raise
+        name = ''
+        if isinstance(data, dict):
+            name = str(data.get('prizeName') or '')
+        elif isinstance(data, list) and data and isinstance(data[0], dict):
+            name = str(data[0].get('prizeName') or '')
+        name = name or str(coupon.get('name') or '奖品')
+        return [{'name': name, 'status': '已中奖'}], f'{hour}:00秒杀抽中{name}'
+
     def perform(self, kind, payload, before_submit):
         messages, prizes = [], []
         if kind == 'action':
@@ -112,6 +151,10 @@ class GameCenterClient:
         elif kind == 'draw':
             drawn, note = self._draw(before_submit)
             prizes.extend(p for p in drawn if p['name'] != '未中奖')
+            messages.append(note)
+        elif kind == 'seckill':
+            won, note = self._seckill(before_submit)
+            prizes.extend(won)
             messages.append(note)
         observation = self.observe()
         return {'done': observation['done'],
