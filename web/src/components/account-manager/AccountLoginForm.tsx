@@ -207,7 +207,7 @@ export function AccountLoginForm({
             <Text strong style={{ display: 'block', fontSize: 13, marginBottom: 6 }}>
               短信验证码
             </Text>
-            <Flex gap={8}>
+            <Flex className="ws-acct-code-row" gap={8}>
               <Input
                 size="large"
                 className="tabular-nums"
@@ -227,6 +227,7 @@ export function AccountLoginForm({
                 onPressEnter={onSubmit}
               />
               <Button
+                className="ws-acct-code-send"
                 size="large"
                 color={canSendHighlight ? 'primary' : 'default'}
                 variant={canSendHighlight ? 'filled' : 'outlined'}

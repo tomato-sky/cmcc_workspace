@@ -366,6 +366,167 @@
     font-size: 14px;
   }
 
+  /* 长链接/长词不撑破手机宽度；Space 默认允许换行，避免按钮行横向溢出 */
+  .workspace-ui a {
+    overflow-wrap: anywhere;
+  }
+
+  .workspace-ui .ant-space {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .workspace-ui .ant-space-item {
+    min-width: 0;
+  }
+
+  /* ---- 账号管理：页头、三格概览、账号池工具行与卡片操作 ---- */
+  .workspace-ui .ws-acct-page-head {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 12px;
+  }
+
+  .workspace-ui .ws-acct-page-actions {
+    display: flex;
+    width: 100%;
+  }
+
+  .workspace-ui .ws-acct-page-actions .ant-space-item {
+    flex: 1 1 0;
+  }
+
+  .workspace-ui .ws-acct-page-actions .ant-btn {
+    width: 100%;
+  }
+
+  .workspace-ui .ws-acct-stats {
+    gap: 10px;
+  }
+
+  .workspace-ui .ws-acct-stat-card {
+    min-block-size: 96px;
+    border-radius: 16px;
+    padding: 12px 10px;
+    touch-action: manipulation;
+  }
+
+  .workspace-ui .ws-acct-main-grid {
+    gap: 12px;
+  }
+
+  /* 搜索独占一行，分段筛选与刷新同行且筛选等分剩余宽度 */
+  .workspace-ui .ws-acct-pool-card .ant-card-extra {
+    flex: 1 1 100%;
+  }
+
+  .workspace-ui .ws-acct-pool-tools {
+    width: 100%;
+  }
+
+  .workspace-ui .ws-acct-pool-search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .workspace-ui .ws-acct-pool-filter {
+    flex: 1 1 auto;
+    display: flex;
+  }
+
+  .workspace-ui .ws-acct-pool-filter .ant-segmented-item {
+    flex: 1 1 0;
+  }
+
+  .workspace-ui .ws-acct-pool-filter .ant-segmented-item-label {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .workspace-ui .ws-acct-list {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .workspace-ui .ws-acct-item {
+    border-radius: 16px;
+    padding: 16px 14px 14px 17px;
+  }
+
+  .workspace-ui .ws-acct-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+  }
+
+  .workspace-ui .ws-acct-phone-chip {
+    border-radius: 999px;
+    padding: 2px 8px;
+  }
+
+  /* 无悬停的触屏上备注入口常显，命中区由 .ant-btn 保证 >=44px */
+  .workspace-ui .ws-acct-edit-trigger {
+    opacity: 1;
+    min-inline-size: 44px;
+  }
+
+  .workspace-ui .ws-acct-edit-row {
+    width: 100%;
+  }
+
+  .workspace-ui .ws-acct-edit-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* 卡片底部操作等分整行：重新登录/校验/退出都够大、不用横滑 */
+  .workspace-ui .ws-acct-item-footer {
+    justify-content: stretch;
+    padding-top: 12px;
+  }
+
+  .workspace-ui .ws-acct-item-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .workspace-ui .ws-acct-item-actions .ant-space-item {
+    flex: 1 1 0;
+  }
+
+  .workspace-ui .ws-acct-item-actions .ant-space-item:first-child {
+    flex-grow: 1.35;
+  }
+
+  .workspace-ui .ws-acct-item-actions .ant-btn {
+    width: 100%;
+    white-space: nowrap;
+  }
+
+  .workspace-ui .ws-acct-item-actions .ant-btn-dangerous.ant-btn-text {
+    background: var(--ws-danger-bg);
+  }
+
+  /* 登录卡：验证码与发送按钮同行，输入框可收缩、按钮不被挤压换行 */
+  .workspace-ui .ws-acct-code-row .ant-input-affix-wrapper {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .workspace-ui .ws-acct-code-send {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .workspace-ui .ws-acct-relogin-banner,
+  .workspace-ui .ws-acct-security-note {
+    border-radius: 14px;
+    padding: 12px 14px;
+    flex-wrap: wrap;
+  }
+
   /* ---- 弹窗/气泡：贴边卡片式，按钮等宽大触控 ---- */
   .workspace-ui .ant-modal {
     max-width: calc(100vw - 24px);

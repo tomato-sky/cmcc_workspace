@@ -39,7 +39,7 @@ export function AccountStatsHeader({
 
   return (
     <>
-      <Flex align="center" justify="space-between" wrap gap={12}>
+      <Flex className="ws-acct-page-head" align="center" justify="space-between" wrap gap={12}>
         <Flex align="center" gap={12} style={{ minWidth: 0 }}>
           <span
             aria-hidden="true"
@@ -61,7 +61,7 @@ export function AccountStatsHeader({
             </Text>
           </div>
         </Flex>
-        <Space wrap>
+        <Space className="ws-acct-page-actions" wrap>
           {returnUrl && (
             <Button icon={<ArrowLeftOutlined />} href={returnUrl}>
               返回原页面

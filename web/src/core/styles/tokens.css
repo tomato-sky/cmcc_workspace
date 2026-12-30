@@ -2767,6 +2767,14 @@ html[data-theme="dark"] {
     top: 76px;
   }
 
+  .ws-acct-pool-search {
+    width: 164px;
+  }
+
+  .ws-acct-edit-input {
+    max-width: 220px;
+  }
+
   .ws-acct-list {
     display: flex;
     flex-direction: column;

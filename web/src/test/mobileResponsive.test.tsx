@@ -92,6 +92,18 @@ describe('mobile responsive stylesheet contract', () => {
     expect(outsideMedia).not.toMatch(/\.ant-btn\s*\{/);
   });
 
+  it('lays out account management for phone width without horizontal overflow', () => {
+    // 页头操作与账号卡底部操作等分整行，搜索独占一行
+    expect(css).toMatch(/\.ws-acct-page-actions \.ant-space-item \{[^}]*flex: 1 1 0/);
+    expect(css).toMatch(/\.ws-acct-pool-search \{[^}]*flex: 1 1 100%/);
+    expect(css).toMatch(/\.ws-acct-pool-filter \.ant-segmented-item \{[^}]*flex: 1 1 0/);
+    expect(css).toMatch(/\.ws-acct-item-actions \{[^}]*flex-wrap: nowrap;[^}]*width: 100%/);
+    expect(css).toMatch(/\.ws-acct-item \{[^}]*border-radius: 16px/);
+    expect(css).toMatch(/\.ws-acct-stat-card \{[^}]*min-block-size: 96px/);
+    // 深浅色走 --ws-* 变量，不写死浅色底
+    expect(css).toMatch(/\.ant-btn-dangerous\.ant-btn-text \{[^}]*background: var\(--ws-danger-bg\)/);
+  });
+
   it('gives touch targets at least 44px and 16px input text', () => {
     expect(css).toMatch(/\.ant-btn \{[^}]*min-block-size: 44px/);
     expect(css).toMatch(/\.ant-btn-sm \{[^}]*min-block-size: 44px/);

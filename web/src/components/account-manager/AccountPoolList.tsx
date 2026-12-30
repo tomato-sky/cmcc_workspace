@@ -97,6 +97,7 @@ export function AccountPoolList({
 
   return (
     <Card
+      className="ws-acct-pool-card"
       size="small"
       styles={{
         header: { padding: '10px 16px' },
@@ -118,20 +119,21 @@ export function AccountPoolList({
         </Flex>
       }
       extra={
-        <Flex align="center" gap={8} wrap>
+        <Flex className="ws-acct-pool-tools" align="center" gap={8} wrap>
           {accountsCount > 4 && (
             <Input
+              className="ws-acct-pool-search"
               size="small"
               allowClear
               prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
               placeholder="搜索备注或尾号"
               value={searchQuery}
               onChange={(event) => onSearchChange(event.target.value)}
-              style={{ width: 164 }}
             />
           )}
           {accountsCount > 0 && (attentionCount > 0 || poolFilter !== 'all') && (
             <Segmented<PoolFilter>
+              className="ws-acct-pool-filter"
               size="small"
               value={poolFilter}
               onChange={onPoolFilterChange}
@@ -190,7 +192,7 @@ export function AccountPoolList({
             const showPrimaryRelogin = tone.isError && !isSelectedForRelogin;
 
             const actionButtons = (
-              <Space size={6} wrap={isCompact}>
+              <Space className="ws-acct-item-actions" size={6} wrap={isCompact}>
                 <Button
                   size="small"
                   color={isSelectedForRelogin || showPrimaryRelogin ? 'primary' : 'default'}
@@ -265,8 +267,9 @@ export function AccountPoolList({
 
                     <Flex vertical gap={4} style={{ minWidth: 0, flex: 1 }}>
                       {isEditing ? (
-                        <Flex align="center" gap={6} wrap>
+                        <Flex className="ws-acct-edit-row" align="center" gap={6} wrap>
                           <Input
+                            className="ws-acct-edit-input"
                             size="small"
                             autoFocus
                             maxLength={40}
@@ -274,7 +277,6 @@ export function AccountPoolList({
                             aria-label={`${record.phone_masked}的账号备注`}
                             disabled={working}
                             value={nameDrafts[record.id] ?? record.name ?? ''}
-                            style={{ maxWidth: 220 }}
                             onChange={(event) => onNameDraftChange(record.id, event.target.value)}
                             onPressEnter={() => onRename(record)}
                             onKeyDown={(event) => {
