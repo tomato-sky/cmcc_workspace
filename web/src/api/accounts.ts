@@ -117,3 +117,60 @@ export function checkLogin(id: string): Promise<LoginActionResponse> {
 export function logoutLogin(id: string): Promise<LoginActionResponse> {
   return apiRequest<LoginActionResponse>('/api/logins/logout', { body: { id } });
 }
+
+// 设备身份池（账号管理「设备身份」页签）：后端只回显脱敏 xk。
+export interface DeviceQuota {
+  used?: number;
+  limit?: number;
+  blocked?: boolean;
+  left?: number;
+}
+
+export interface DeviceIdentityCurrent {
+  label?: string;
+  pool_key?: string;
+  model?: string;
+  xk_mask?: string;
+  xc?: string;
+  quota?: DeviceQuota;
+  [key: string]: unknown;
+}
+
+export interface DeviceIdentityItem {
+  key: string;
+  label?: string;
+  xk_mask?: string;
+  xc?: string;
+  source?: string;
+  deletable?: boolean;
+  quota_used?: number;
+  quota_limit?: number;
+  quota_blocked?: boolean;
+  [key: string]: unknown;
+}
+
+export interface DevicePool {
+  current?: DeviceIdentityCurrent;
+  pool?: DeviceIdentityItem[];
+  message?: string;
+}
+
+export type DeviceAction = 'rotate' | 'synth' | 'delete' | 'import';
+
+export interface DeviceActionPayload {
+  kind?: string;
+  key?: string;
+  har_text?: string;
+  activate?: boolean;
+}
+
+export function fetchDevicePool(): Promise<DevicePool> {
+  return apiRequest<DevicePool>('/api/device-pool');
+}
+
+export function deviceAction(
+  action: DeviceAction,
+  payload: DeviceActionPayload,
+): Promise<DevicePool> {
+  return apiRequest<DevicePool>(`/api/device-pool/${action}`, { body: payload });
+}

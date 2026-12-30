@@ -11,6 +11,10 @@ from workspace.ui_assets import apply_ui_response_headers
 
 CSRF_EXEMPT_DESKTOP_PATHS = frozenset(('/_desktop/open', '/_desktop/quit'))
 CSRF_EXEMPT_PREFIXES = ('/coupon-verification/', '/login-verification/')
+# HAR 抓包导入的 JSON body 可达数 MB：须在下方 get_json 校验前放宽上限，
+# 否则全局 64KB 上限先触发 413，handler 内的放宽来不及生效。
+LARGE_JSON_PATHS = frozenset(('/api/tools/accounts/import', '/api/device-pool/import'))
+LARGE_JSON_MAX_BYTES = 32 * 1024 * 1024
 
 
 def workspace_csrf_token() -> str:
@@ -66,6 +70,8 @@ def register_security_middleware(app) -> None:
                 return None  # The fixed verification gateway validates its SDK form bodies.
             if not request.is_json:
                 return jsonify(error='请使用 JSON 请求。'), 415
+            if request.path in LARGE_JSON_PATHS:
+                request.max_content_length = LARGE_JSON_MAX_BYTES
             if not isinstance(request.get_json(silent=True), dict):
                 return jsonify(error='请使用 JSON 对象。'), 400
 

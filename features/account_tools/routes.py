@@ -14,7 +14,14 @@ import time
 from flask import Response, jsonify, redirect, request
 
 from workspace.accounts.cmcc12 import tools
-from workspace.accounts.cmcc12.adapter import _ensure_configured
+from workspace.accounts.cmcc12.adapter import (
+    _ensure_configured,
+    device_delete,
+    device_import_har,
+    device_pool_status,
+    device_rotate,
+    device_synth,
+)
 from workspace.accounts.login import AppLoginError
 
 
@@ -174,6 +181,48 @@ def register_account_tools(app, coordinator) -> None:
             saved = saved_or_404(data.get('id'))
             return jsonify(**tools.account_session(
                 saved, str(data.get('action') or ''), data.get('act_url') or ''))
+        except AppLoginError as exc:
+            return fail(exc)
+
+    # 设备身份池：路由函数名加 _route 后缀，避免与 adapter 导入函数同名遮蔽。
+    @app.get('/api/device-pool')
+    def device_pool_route():
+        try:
+            return jsonify(**device_pool_status())
+        except AppLoginError as exc:
+            return fail(exc)
+
+    @app.post('/api/device-pool/rotate')
+    def device_rotate_route():
+        try:
+            return jsonify(**device_rotate(str(body().get('kind') or 'rotate')))
+        except AppLoginError as exc:
+            return fail(exc)
+
+    @app.post('/api/device-pool/synth')
+    def device_synth_route():
+        try:
+            return jsonify(**device_synth(body().get('base_key') or None))
+        except AppLoginError as exc:
+            return fail(exc)
+
+    @app.post('/api/device-pool/delete')
+    def device_delete_route():
+        data = body()
+        try:
+            return jsonify(**device_delete(
+                str(data.get('key') or ''), bool(data.get('clear_quota'))))
+        except AppLoginError as exc:
+            return fail(exc)
+
+    @app.post('/api/device-pool/import')
+    def device_import_route():
+        # HAR 抓包通常数 MB，与账号导入同模式单独放宽全局上限。
+        request.max_content_length = 32 * 1024 * 1024
+        data = body()
+        try:
+            return jsonify(**device_import_har(
+                data.get('har_text') or '', bool(data.get('activate', True))))
         except AppLoginError as exc:
             return fail(exc)
 

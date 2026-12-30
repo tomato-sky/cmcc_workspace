@@ -126,7 +126,8 @@ class UnifiedLogins:
             return {'cookie':record.cookie, 'phone':record.phone, 'profile':deepcopy(record.profile),
                     'app_context':deepcopy(record.app_context), 'credential_revision':record.credential_revision}
 
-    def remember(self, phone, cookie, profile, token, name='', *, app_context=None):
+    def remember(self, phone, cookie, profile, token, name='', *, app_context=None,
+                 status='active'):
         with self.lock:
             if self.load_error:
                 raise LoginStorageError(self.load_error)
@@ -138,9 +139,10 @@ class UnifiedLogins:
                 if app_context is not None:
                     record.app_context = deepcopy(app_context)
                 record.credential_revision = max(record.credential_revision, self.credential_revisions.get(phone, 0)) + 1
-                record.status, record.checked_at, record.message = 'active', 0, ''
+                record.status, record.checked_at, record.message = status, 0, ''
             else:
                 record = SavedLogin(secrets.token_hex(16), phone, cookie, dict(profile), token, name,
+                                    status=status,
                                     app_context=deepcopy(app_context or {}),
                                     credential_revision=self.credential_revisions.get(phone, 0) + 1)
             self.records[phone] = record
