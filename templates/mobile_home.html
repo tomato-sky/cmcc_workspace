@@ -12,7 +12,7 @@
 <body class="mh-body">
 <header class="mh-header">
   <div>
-    <h1>工作台</h1>
+    <h1 id="mh-title">总览</h1>
     <p id="mh-subtitle">正在读取本地状态…</p>
   </div>
   <button id="mh-refresh" type="button" aria-label="刷新"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
@@ -20,50 +20,103 @@
 <main class="mh-main">
   <p id="mh-feedback" class="mh-feedback" role="status" hidden></p>
 
-  <section id="mh-overview" class="mh-section" aria-label="总览">
+  <section id="mh-overview" class="mh-page" aria-label="总览">
+    <div class="mh-hero" id="mh-hero"><p class="mh-hero-empty">正在读取账号…</p></div>
     <div class="mh-stats" id="mh-stats"></div>
-  </section>
-
-  <section id="mh-numbers" class="mh-section" aria-label="号码">
-    <div class="mh-section-head"><h2>号码</h2><a href="/accounts">账号管理 →</a></div>
-    <div class="mh-card"><ul class="mh-list" id="mh-accounts">
-      <li class="mh-empty">正在读取账号…</li></ul></div>
-  </section>
-
-  <section id="mh-rights" class="mh-section" aria-label="权益任务">
-    <div class="mh-section-head"><h2>权益任务</h2><a href="/platforms">平台管理 →</a></div>
-    <input id="mh-search" class="mh-search" type="search" placeholder="搜索任务" autocomplete="off">
+    <div class="mh-section-head"><h2>任务</h2>
+      <button type="button" class="mh-textbtn" data-goto="mh-rights">全部任务 →</button></div>
     <div class="mh-grid" id="mh-features"></div>
+    <div class="mh-section-head"><h2>最新战果</h2>
+      <button type="button" class="mh-textbtn" data-goto="mh-quota">额度 →</button></div>
+    <div class="mh-card"><ul class="mh-list" id="mh-latest">
+      <li class="mh-empty">正在读取到账台账…</li></ul></div>
   </section>
 
-  <section id="mh-quota" class="mh-section" aria-label="额度与收益">
+  <section id="mh-numbers" class="mh-page" aria-label="号码" hidden>
+    <div class="mh-section-head"><h2>号码</h2><a href="/accounts">账号管理 →</a></div>
+    <div id="mh-accounts"></div>
+    <p class="mh-footnote">登录、重新登录与删除在账号管理完成；地区来自共享 APP 登录归属地。</p>
+  </section>
+
+  <section id="mh-rights" class="mh-page" aria-label="权益与调度" hidden>
+    <div class="mh-section-head"><h2>权益与调度</h2><a href="/platforms">平台管理 →</a></div>
+    <div class="mh-segmented" role="tablist" aria-label="权益子页">
+      <button type="button" role="tab" data-subtab="awards" class="active">战果收益</button>
+      <button type="button" role="tab" data-subtab="tasks">自动任务</button>
+      <button type="button" role="tab" data-subtab="logs">执行日志</button>
+    </div>
+
+    <div id="mh-panel-awards" class="mh-panel">
+      <input id="mh-award-search" class="mh-search" type="search"
+             placeholder="搜索战果（奖品/来源/号码）" autocomplete="off">
+      <div class="mh-chips" id="mh-award-chips"></div>
+      <div class="mh-card"><ul class="mh-list" id="mh-awards">
+        <li class="mh-empty">正在读取到账台账…</li></ul></div>
+    </div>
+
+    <div id="mh-panel-tasks" class="mh-panel" hidden>
+      <div class="mh-card mh-hosting">
+        <div class="grow"><strong>全自动托管</strong>
+          <small id="mh-hosting-note">批量开关各活动自动执行</small></div>
+        <button type="button" class="mh-switch" id="mh-hosting-switch"
+                role="switch" aria-checked="false" aria-label="全自动托管"><span></span></button>
+      </div>
+      <input id="mh-task-search" class="mh-search" type="search"
+             placeholder="搜索任务" autocomplete="off">
+      <div class="mh-chips" id="mh-task-chips"></div>
+      <div id="mh-tasks"></div>
+      <p class="mh-footnote">「启用」开关停用整个模块（后台与业务请求）；「自动」开关只停每日自动执行。
+        执行号码默认全部有效号码，选择后自动任务只跑所选号码。核心功能有各自调度，不参与全自动托管批量开关。</p>
+    </div>
+
+    <div id="mh-panel-logs" class="mh-panel" hidden>
+      <input id="mh-log-search" class="mh-search" type="search"
+             placeholder="搜索日志（任务/状态/内容）" autocomplete="off">
+      <div class="mh-card"><ul class="mh-list" id="mh-log-list">
+        <li class="mh-empty">正在读取最近记录…</li></ul></div>
+    </div>
+  </section>
+
+  <section id="mh-quota" class="mh-page" aria-label="额度" hidden>
     <div class="mh-section-head"><h2>额度 · 本月收益</h2><a href="/coupons">我的卡券 →</a></div>
     <div class="mh-card" id="mh-ledger"><p class="mh-empty">正在读取到账台账…</p></div>
+    <div class="mh-section-head"><h2>按号码</h2></div>
+    <div class="mh-card" id="mh-ledger-accounts"><p class="mh-empty">暂无记录</p></div>
+    <div class="mh-section-head"><h2>本月明细</h2></div>
+    <div class="mh-card"><ul class="mh-list" id="mh-ledger-entries">
+      <li class="mh-empty">暂无记录</li></ul></div>
   </section>
 
-  <section id="mh-logs" class="mh-section" aria-label="执行日志">
-    <div class="mh-section-head"><h2>执行日志</h2></div>
-    <div class="mh-card"><ul class="mh-list" id="mh-log-list">
-      <li class="mh-empty">正在读取最近记录…</li></ul></div>
-  </section>
-
-  <section id="mh-account" class="mh-section" aria-label="账户">
+  <section id="mh-account" class="mh-page" aria-label="账户" hidden>
     <div class="mh-section-head"><h2>账户</h2></div>
+    <div class="mh-card" id="mh-notify"><p class="mh-empty">正在读取推送配置…</p></div>
+    <div class="mh-section-head"><h2>外观</h2></div>
+    <div class="mh-card">
+      <div class="mh-row"><div class="grow"><strong>主题</strong>
+        <small>与桌面版共用偏好</small></div>
+        <div class="mh-segmented mh-segmented-small" id="mh-theme" role="group" aria-label="外观">
+          <button type="button" data-theme-pref="system">自动</button>
+          <button type="button" data-theme-pref="light">浅色</button>
+          <button type="button" data-theme-pref="dark">深色</button>
+        </div></div>
+    </div>
+    <div class="mh-section-head"><h2>入口</h2></div>
     <div class="mh-card mh-links">
       <a href="/accounts">账号管理<span>›</span></a>
-      <a href="/information">信息查询 · 余额与余量<span>›</span></a>
+      <a href="/information">信息查询 · 余额与余量（只读查账）<span>›</span></a>
       <a href="/coupons">我的卡券<span>›</span></a>
+      <a href="/platforms">平台管理<span>›</span></a>
       <a href="/">桌面版工作台<span>›</span></a>
     </div>
-    <p class="mh-footnote">账号凭据加密保存在本机 · 本页只读本地状态，不触发官方查询</p>
+    <p class="mh-footnote">账号凭据加密保存在本机，不下发只读查账密钥；本页聚合只读本地状态，不触发官方查询。</p>
   </section>
 </main>
 <nav class="mh-tabbar" aria-label="移动端底栏">
-  <a href="#mh-overview" data-tab="mh-overview" class="active">总览</a>
-  <a href="#mh-numbers" data-tab="mh-numbers">号码</a>
-  <a href="#mh-rights" data-tab="mh-rights">权益</a>
-  <a href="#mh-quota" data-tab="mh-quota">额度</a>
-  <a href="#mh-account" data-tab="mh-account">账户</a>
+  <a href="#mh-overview" data-tab="mh-overview" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>总览</a>
+  <a href="#mh-numbers" data-tab="mh-numbers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>号码</a>
+  <a href="#mh-rights" data-tab="mh-rights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4Z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z"/></svg>权益</a>
+  <a href="#mh-quota" data-tab="mh-quota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>额度</a>
+  <a href="#mh-account" data-tab="mh-account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>账户</a>
 </nav>
 </body>
 </html>

@@ -121,5 +121,36 @@ class SchedulerTests(unittest.TestCase):
         self.assertTrue(control.enabled('rate-gift'))
 
 
+    def test_account_selection_narrows_auto_only(self):
+        client = FakeClient(
+            {'observation': {'done': False, 'eligible': True, 'summary': '待做'}})
+        accounts = [
+            {'id': 'a1', 'name': '号1', 'phone_masked': '185****2237',
+             'status': 'active'},
+            {'id': 'a2', 'name': '号2', 'phone_masked': '186****0591',
+             'status': 'active'}]
+        scheduler = ActivityScheduler(
+            SPEC, lambda _id: {'phone': '18500002237', 'cookie': 'JSESSIONID=x'},
+            lambda: accounts, storage=MemoryStorage(),
+            client_factory=lambda _ctx: client,
+            now=lambda: datetime(2026, 12, 30, 9, 0, tzinfo=SHANGHAI),
+            executor=InlineExecutor())
+        # Default: every valid account is covered, no selection needed.
+        self.assertEqual(scheduler.status()['account_selection'], [])
+        with self.assertRaises(ActivityError):
+            scheduler.set_account_selection(['missing'])
+        scheduler.set_account_selection(['a2'])
+        scheduler.tick()
+        # Only the selected account auto-ran.
+        self.assertEqual(client.performed, 1)
+        self.assertIn('a2', scheduler.data['records'])
+        self.assertNotIn('a1', scheduler.data['records'])
+        # Manual runs are not narrowed by the selection.
+        scheduler.run('a1', 'action')
+        self.assertEqual(client.performed, 2)
+        # Clearing restores all-accounts coverage.
+        scheduler.set_account_selection([])
+        self.assertEqual(scheduler.status()['account_selection'], [])
+
 if __name__ == '__main__':
     unittest.main()

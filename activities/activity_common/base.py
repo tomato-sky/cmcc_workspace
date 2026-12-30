@@ -91,7 +91,8 @@ class ActivityScheduler:
             defaults[key] = default
         self.default_settings = defaults
         self.data = {'settings': dict(defaults), 'observations': {}, 'attempts': {},
-                     'records': {}, 'client_state': {}, 'region_overrides': {}}
+                     'records': {}, 'client_state': {}, 'region_overrides': {},
+                     'account_selection': []}
         if storage is not None:
             try:
                 saved = storage.load_activity_data(spec['id'])
@@ -102,6 +103,11 @@ class ActivityScheduler:
                         raise LoginStorageError(f"{spec['title']}数据格式无效，已保留原数据库。")
                     saved.setdefault('client_state', {})
                     saved.setdefault('region_overrides', {})
+                    selection = saved.setdefault('account_selection', [])
+                    if (not isinstance(selection, list)
+                            or any(not isinstance(item, str) for item in selection)):
+                        raise LoginStorageError(
+                            f"{spec['title']}执行号码配置无效，已保留原数据库。")
                     saved['settings'] = {**defaults, **saved['settings']}
                     self._validate_settings(saved['settings'])
                     self.data = saved
@@ -111,6 +117,8 @@ class ActivityScheduler:
                     for key in ('observations', 'attempts', 'records', 'client_state', 'region_overrides'):
                         updated[key] = {owner: value for owner, value in updated[key].items()
                                         if owner in known}
+                    updated['account_selection'] = [
+                        item for item in updated['account_selection'] if item in known]
                     for periods in updated['attempts'].values():
                         for attempt in periods.values():
                             if isinstance(attempt, dict) and attempt.get('state') == 'running':
@@ -236,6 +244,32 @@ class ActivityScheduler:
         return {'message': '地区已保存，自动任务按此地区调度。' if code
                 else '已恢复按账号归属地调度。'}
 
+    def set_account_selection(self, login_ids):
+        """Narrow automatic execution to selected accounts; [] = all.
+
+        Daily tasks default to every valid account (no selection needed);
+        this only ever narrows the scheduler, manual runs are unaffected.
+        """
+        if (not isinstance(login_ids, list)
+                or any(not isinstance(item, str) for item in login_ids)):
+            raise ActivityError('请提供执行号码列表。', 'INVALID_ACCOUNTS', 400)
+        known = {account['id'] for account in self.accounts()}
+        unknown = [item for item in login_ids if item not in known]
+        if unknown:
+            raise ActivityError('执行号码中有不存在的账号，请刷新后重试。',
+                                'INVALID_ACCOUNTS', 400)
+        if self.load_error:
+            raise ActivityError(self.load_error, 'STORAGE_ERROR', 503)
+        with self.lock:
+            updated = deepcopy(self.data)
+            updated['account_selection'] = list(dict.fromkeys(login_ids))
+            self._commit(updated)
+        self.wake.set()
+        count = len(updated['account_selection'])
+        return {'message': f'自动执行已限定为所选 {count} 个号码。' if count
+                else '自动执行已恢复为全部有效号码。',
+                'account_selection': updated['account_selection']}
+
     def _credential_configured(self, login_id):
         if not self.spec.get('channel_credential'):
             return True
@@ -268,6 +302,7 @@ class ActivityScheduler:
                     'extra_settings': {key: {'kind': kind, 'label': label}
                                        for key, (kind, _d, label)
                                        in self.spec.get('extra_settings', {}).items()},
+                    'account_selection': list(self.data.get('account_selection') or []),
                     'period': period, 'server_time': now.isoformat(), 'warning': self.warning}
 
     # -- recording ------------------------------------------------------------
@@ -526,8 +561,11 @@ class ActivityScheduler:
         weekdays = self.spec.get('weekdays')
         if weekdays is not None and now.weekday() not in weekdays:
             due = False
+        selection = set(self.data.get('account_selection') or [])
         for account in accounts:
             login_id = account['id']
+            if selection and login_id not in selection:
+                continue
             if account['status'] != 'active' or self.busy_login(login_id):
                 continue
             if self._region_of(account)['applicable'] is not True:
@@ -585,6 +623,9 @@ class ActivityScheduler:
             updated = deepcopy(self.data)
             for key in ('observations', 'attempts', 'records', 'client_state', 'region_overrides'):
                 updated[key].pop(login_id, None)
+            updated['account_selection'] = [
+                item for item in updated.get('account_selection') or []
+                if item != login_id]
             self._commit(updated)
             self.restored.discard(login_id)
             self.readiness.pop(login_id, None)
@@ -674,6 +715,14 @@ def make_register(spec, client_factory, *, folder, template, import_name):
                 raise ActivityError('请提交账号及地区。', 'INVALID_REGION', 400)
             return jsonify(controller.scheduler.set_region(
                 payload.get('id'), payload.get('province_code')))
+
+        @blueprint.post(f"/api/{spec['id']}/accounts")
+        def accounts_selection():
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict):
+                raise ActivityError('请提交执行号码。', 'INVALID_ACCOUNTS', 400)
+            return jsonify(controller.scheduler.set_account_selection(
+                payload.get('ids')))
 
         @blueprint.post(f"/api/{spec['id']}/refresh")
         def refresh():
