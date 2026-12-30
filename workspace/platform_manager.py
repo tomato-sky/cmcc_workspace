@@ -112,6 +112,7 @@ BUILTIN_CLEANUP = {
     'fj-xunbao': {'storage_keys': ('fj-xunbao',), 'storage_prefixes': (), 'credential_scopes': ()},
     'fj-zhangzhou-flip': {'storage_keys': ('fj-zhangzhou-flip',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:flipcard:1026091528',)},
     'fj-redpacket': {'storage_keys': ('fj-redpacket',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'coupon-39': {'storage_keys': ('coupon-39',), 'storage_prefixes': (), 'credential_scopes': ()},
 }
 
 
