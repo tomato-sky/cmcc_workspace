@@ -8,13 +8,21 @@ import unittest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from activity_packages import PlatformError, verify_package_signature
+from activity_packages import PlatformError, _is_reserved_name, _valid_member, verify_package_signature
 from build_tools.activity_resources import stage_activities
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ActivityPackagingTests(unittest.TestCase):
+    def test_windows_reserved_names_work_without_ntpath_isreserved(self):
+        # ntpath.isreserved 是 Python 3.13+ 才有的；3.12 源码运行不能因此崩溃。
+        for name in ('CON', 'con.txt', 'PRN', 'AUX', 'NUL', 'COM1', 'lpt9.py'):
+            self.assertTrue(_is_reserved_name(name), name)
+        for name in ('lingxi_auto', 'console', 'com10', 'auxiliary'):
+            self.assertFalse(_is_reserved_name(name), name)
+        self.assertFalse(_valid_member(('templates', 'CON.html')))
+        self.assertTrue(_valid_member(('templates', 'lingxi_auto.html')))
     def test_only_registered_modules_and_shared_runtime_are_packaged(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

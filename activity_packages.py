@@ -32,6 +32,19 @@ BUNDLED_ACTIVITY_IDS = frozenset(('daily-gold', 'seven-day', 'wechat-checkin'))
 OFFICIAL_PUBLIC_KEY_PATH = Path(__file__).resolve().parent / 'workspace' / 'package_signing_public.pem'
 ASSET_SUFFIXES = {'.py', '.json', '.txt', '.md', '.html', '.css', '.js', '.mjs',
                   '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.svg', '.woff', '.woff2'}
+# ntpath.isreserved 仅 Python 3.13+ 提供；README 承诺源码运行支持 3.12，
+# 旧版本用等价的 Windows 保留名集合兜底，避免活动清单读取时整站启动崩溃。
+_WINDOWS_RESERVED = frozenset(
+    ('CON', 'PRN', 'AUX', 'NUL')
+    + tuple(f'{prefix}{suffix}' for prefix in ('COM', 'LPT')
+            for suffix in '123456789¹²³'))
+
+
+def _is_reserved_name(name: str) -> bool:
+    isreserved = getattr(ntpath, 'isreserved', None)
+    if isreserved is not None:
+        return isreserved(name)
+    return name.split('.')[0].strip().upper() in _WINDOWS_RESERVED
 
 
 class PlatformError(Exception):
@@ -82,7 +95,7 @@ def read_manifest(folder, *, packaged=False):
     if (not isinstance(platform_id, str) or not ACTIVITY_ID.fullmatch(platform_id)
             or not isinstance(title, str) or not 1 <= len(title.strip()) <= 80
             or not isinstance(home, str) or not re.fullmatch(r'/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*', home)
-            or not FOLDER_NAME.fullmatch(folder.name) or ntpath.isreserved(folder.name)
+            or not FOLDER_NAME.fullmatch(folder.name) or _is_reserved_name(folder.name)
             or module != f'activities.{folder.name}.plugin' or type(temporary) is not bool
             or navigation not in ('main', 'checkin')):
         raise PlatformError('活动清单的标识、入口、目录或类型有误。')
@@ -98,7 +111,7 @@ def read_manifest(folder, *, packaged=False):
 def _valid_member(parts):
     return all(part and not part.startswith('.') and not part.endswith((' ', '.'))
                and not any(char in '<>:"\\|?*' or ord(char) < 32 for char in part)
-               and not ntpath.isreserved(part) and len(part) <= 160 for part in parts)
+               and not _is_reserved_name(part) and len(part) <= 160 for part in parts)
 
 
 def _portable_file(parts):
