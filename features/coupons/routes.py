@@ -13,6 +13,7 @@ from features.coupons.native_captcha import RechargeCaptcha
 from features.coupons.native_device import NativeRechargeDevices
 from features.coupons.notices import CouponNotices
 from features.coupons.use import CouponUseManager
+from features.coupons.voucher import VoucherCenter
 from workspace.accounts.login import AppCredentialError, AppLoginError
 from workspace.ui_assets import render_ui_page
 
@@ -69,6 +70,11 @@ def register_coupons(app, coordinator, *, database, credential_cache):
         recharge_captcha=RechargeCaptcha(devices=coupon_recharge_devices.legacy),
     )
     app.extensions['coupon_uses'] = coupon_uses
+    voucher_center = VoucherCenter(
+        coupon_credentials, storage=database, credential_cache=credential_cache,
+        app_session_recover=recover_coupon_app,
+        notify=app.extensions.get('notify'), ledger=app.extensions.get('ledger'))
+    app.extensions['voucher_center'] = voucher_center
 
     coordinator.register_verification_busy(
         lambda login_id, relogin=False: coupon_uses.busy_login(login_id, discard_previews=relogin),
@@ -200,5 +206,24 @@ def register_coupons(app, coordinator, *, database, credential_cache):
         if action == 'cancel':
             return jsonify(coupon_uses.cancel_order(login_id, payload.get('order_id', '')))
         return jsonify(coupon_uses.inspect_locked_coupon(login_id, payload.get('coupon_id', '')))
+
+    @app.get('/api/coupons/voucher/probe')
+    def voucher_probe():
+        login_id = request.args.get('login_id', '')
+        if unified.get_id(login_id) is None:
+            raise CouponError('请选择共享账号池中的账号。', 'ACCOUNT_NOT_FOUND', 404)
+        return jsonify(voucher_center.probe(login_id))
+
+    @app.post('/api/coupons/voucher/claim')
+    def voucher_claim():
+        payload = request.get_json(silent=True) or {}
+        login_id = payload.get('login_id', '')
+        if unified.get_id(login_id) is None:
+            raise CouponError('请选择共享账号池中的账号。', 'ACCOUNT_NOT_FOUND', 404)
+        batch_ids = payload.get('batch_ids')
+        if batch_ids is not None and (not isinstance(batch_ids, list)
+                                      or any(not isinstance(b, str) for b in batch_ids)):
+            raise CouponError('请选择要领取的券。', 'INVALID_SELECTION', 400)
+        return jsonify(voucher_center.claim(login_id, batch_ids))
 
     return coupon_uses

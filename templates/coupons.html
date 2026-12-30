@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>我的卡券 · 本地工具台</title><link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css"><link rel="stylesheet" href="/static/coupons.css?v=redemption-help-icon">
-  <script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/coupons.js?v=redemption-help-icon" defer></script>
+  <script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script><script src="/static/coupons.js?v=redemption-help-icon" defer></script><script src="/static/voucher-center.js" defer></script>
   <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
   <script src="/static/mobile.js?v=mobile-1" defer></script>
   {% include 'theme_head.html' %}
@@ -28,6 +28,16 @@
     <div class="coupons-toolbar"><div class="coupons-filters"><input id="coupons-search" type="search" placeholder="搜索卡券名称" aria-label="搜索已加载卡券" autocomplete="off"><select id="coupons-category" aria-label="筛选卡券类型"><option value="all">全部类型</option><option value="fee">话费券</option><option value="flow">流量券</option><option value="other">其他卡券</option></select><select id="coupons-sort" aria-label="卡券排序" aria-describedby="coupons-order-note"><option value="default">综合排序</option><option value="recent">最近领取</option><option value="oldest">最早领取</option><option value="expiring">即将失效</option></select><span id="coupons-order-note" class="coupons-order-note" hidden>历史按官方顺序展示</span></div><span id="coupons-result-count">选择账号后查看卡券</span></div>
     <div id="coupons-list" class="coupons-columns"><p class="coupons-empty">正在读取共享账号…</p></div>
     <div class="coupons-list-footer"><span id="coupons-sync">卡券信息以官方查询结果为准。</span><button id="coupons-more" class="secondary" type="button" hidden>加载更多</button></div>
+  </section>
+  <section id="voucher-center" class="coupons-panel" aria-label="领券中心">
+    <div class="coupons-list-heading"><h2>领券中心 · 扫免费券</h2><span>只领免费无门槛券，付费订购与充值/助力类自动跳过</span></div>
+    <div class="coupons-toolbar">
+      <select id="voucher-account" aria-label="选择领券账号"></select>
+      <button id="voucher-probe" class="secondary" type="button">只读扫描券池</button>
+      <button id="voucher-claim" class="primary" type="button">一键领免费券</button>
+    </div>
+    <p id="voucher-feedback" class="coupons-feedback" role="status" hidden></p>
+    <ul id="voucher-list"></ul>
   </section>
   <p class="coupons-footnote">支持的卡券可兑换话费、流量或用于充值；支付链接和二维码会在订单生成后显示，付款由你手动完成。</p>
   </div>

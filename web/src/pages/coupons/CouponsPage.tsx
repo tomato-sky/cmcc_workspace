@@ -46,6 +46,7 @@ import {
 } from './CouponSection';
 import type { CouponViewModel } from './CouponSection';
 import { CouponUseModal } from './CouponUseModal';
+import { VoucherCenterCard } from './VoucherCenterCard';
 import type { CouponModalMode } from './CouponUseModal';
 
 const { Paragraph, Text, Title } = Typography;
@@ -601,6 +602,7 @@ export function CouponsPage() {
           />
 
           <Flex vertical gap={12} style={{ minWidth: 0 }}>
+            <VoucherCenterCard loginId={loginId} />
             {pendingOrders.length > 0 && (
               <Card size="small" title={`待支付 / 核对订单 (${pendingOrders.length})`}>
                 <Flex vertical gap={8}>
