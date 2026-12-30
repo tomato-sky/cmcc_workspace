@@ -33,6 +33,8 @@ from workspace.accounts.storage import LoginStorageError
 from workspace.feature_runtime import bind_regular_executor, feature_running, shutdown_regular_executor
 from workspace.http_transport import RequestException
 
+from .region import account_region, region_applicable, region_options
+
 
 class ActivityError(Exception):
     def __init__(self, message, code='ACTIVITY_ERROR', status=502, *, uncertain=False):
@@ -89,7 +91,7 @@ class ActivityScheduler:
             defaults[key] = default
         self.default_settings = defaults
         self.data = {'settings': dict(defaults), 'observations': {}, 'attempts': {},
-                     'records': {}, 'client_state': {}}
+                     'records': {}, 'client_state': {}, 'region_overrides': {}}
         if storage is not None:
             try:
                 saved = storage.load_activity_data(spec['id'])
@@ -99,13 +101,14 @@ class ActivityScheduler:
                             for key in ('settings', 'observations', 'attempts', 'records')):
                         raise LoginStorageError(f"{spec['title']}数据格式无效，已保留原数据库。")
                     saved.setdefault('client_state', {})
+                    saved.setdefault('region_overrides', {})
                     saved['settings'] = {**defaults, **saved['settings']}
                     self._validate_settings(saved['settings'])
                     self.data = saved
                 known = {account['id'] for account in self.accounts()}
                 if not accounts_load_error(self.accounts):
                     updated = deepcopy(self.data)
-                    for key in ('observations', 'attempts', 'records', 'client_state'):
+                    for key in ('observations', 'attempts', 'records', 'client_state', 'region_overrides'):
                         updated[key] = {owner: value for owner, value in updated[key].items()
                                         if owner in known}
                     for periods in updated['attempts'].values():
@@ -183,7 +186,8 @@ class ActivityScheduler:
         return {'title': self.spec['title'], 'active': not ended and (start is None or now >= start),
                 'ended': ended, 'start_at': self.spec.get('start_at'), 'end_at': self.spec.get('end_at'),
                 'end_reason': self.spec.get('note', '') if ended else '',
-                'note': self.spec.get('note', ''), 'server_time': now.isoformat()}
+                'note': self.spec.get('note', ''), 'server_time': now.isoformat(),
+                'region': self.spec.get('region')}
 
     def _available(self):
         if self.quit.is_set() or not feature_running():
@@ -205,6 +209,39 @@ class ActivityScheduler:
         observed = self.data['observations'].get(login_id, {})
         return observed.get('period') == period and observed.get('done') is True
 
+    # -- region scoping -----------------------------------------------------
+    def _region_of(self, account):
+        override = self.data.get('region_overrides', {}).get(account['id'], '')
+        region = account_region(account, override)
+        region['applicable'] = region_applicable(self.spec.get('region'), region)
+        return region
+
+    def set_region(self, login_id, code):
+        if not self.spec.get('region'):
+            raise ActivityError('该活动不限地区。', 'REGION_NOT_APPLICABLE', 400)
+        self._account(login_id)
+        code = str(code or '').strip()
+        valid = {option['code'] for option in region_options()}
+        if code and code not in valid:
+            raise ActivityError('请选择列表中的地区。', 'INVALID_REGION', 400)
+        with self.lock:
+            updated = deepcopy(self.data)
+            overrides = updated.setdefault('region_overrides', {})
+            if code:
+                overrides[login_id] = code
+            else:
+                overrides.pop(login_id, None)
+            self._commit(updated)
+        self.wake.set()
+        return {'message': '地区已保存，自动任务按此地区调度。' if code
+                else '已恢复按账号归属地调度。'}
+
+    def _credential_configured(self, login_id):
+        if not self.spec.get('channel_credential'):
+            return True
+        state = self.data.get('client_state', {}).get(login_id, {})
+        return bool(state.get('channel_credential'))
+
     # -- status -------------------------------------------------------------
     def status(self):
         now, accounts = self.now(), self.accounts()
@@ -218,10 +255,15 @@ class ActivityScheduler:
                 row.update(observation=deepcopy(self.data['observations'].get(login_id, {})),
                            attempt=deepcopy(self.data['attempts'].get(login_id, {}).get(period, {})),
                            running=login_id in self.running,
+                           region=self._region_of(account),
+                           credential_configured=self._credential_configured(login_id),
                            last_result=records[-1] if records else {}, records=records)
                 rows.append(row)
             return {'accounts': rows, 'settings': deepcopy(self.data['settings']),
                     'campaign': self.metadata(), 'actions': self.spec.get('actions', {}),
+                    'region': self.spec.get('region'),
+                    'region_options': region_options() if self.spec.get('region') else [],
+                    'channel_credential': self.spec.get('channel_credential'),
                     'extra_settings': {key: {'kind': kind, 'label': label}
                                        for key, (kind, _d, label)
                                        in self.spec.get('extra_settings', {}).items()},
@@ -290,7 +332,13 @@ class ActivityScheduler:
         if payload is not None and not isinstance(payload, dict):
             raise ActivityError('操作参数须为对象。', 'INVALID_OPERATION', 400)
         self._available()
-        self._account(login_id)
+        account = self._account(login_id)
+        region = self._region_of(account)
+        if region['applicable'] is False:
+            label = (self.spec.get('region') or {}).get('label', '指定地区')
+            raise ActivityError(
+                f"该账号归属{region['name']}，本活动仅限{label}，已自动跳过；"
+                '如归属地有误可在本页手动选择地区。', 'REGION_MISMATCH', 409)
         accepted = self._enqueue(login_id, kind, payload or {})
         self.wake.set()
         label = '核对官方进度' if kind == 'refresh' else self.spec['actions'][kind]
@@ -300,7 +348,8 @@ class ActivityScheduler:
     def refresh(self):
         self._available()
         queued = sum(self._enqueue(a['id'], 'refresh', {})
-                     for a in self.accounts() if a['status'] == 'active')
+                     for a in self.accounts() if a['status'] == 'active'
+                     and self._region_of(a)['applicable'] is not False)
         self.wake.set()
         return {'message': f'已安排查询 {queued} 个有效账号。'}
 
@@ -480,6 +529,12 @@ class ActivityScheduler:
             login_id = account['id']
             if account['status'] != 'active' or self.busy_login(login_id):
                 continue
+            if self._region_of(account)['applicable'] is not True:
+                # Region-limited activity: mismatch (or unconfirmed region)
+                # accounts are skipped automatically, never probed.
+                continue
+            if not self._credential_configured(login_id):
+                continue
             with self.lock:
                 restored = login_id in self.restored or previous.get(login_id) not in (None, 'active')
                 self.restored.discard(login_id)
@@ -527,7 +582,7 @@ class ActivityScheduler:
             if login_id in self.running:
                 raise ActivityError('该账号正在处理，请稍候再退出。', 'ACCOUNT_BUSY', 409)
             updated = deepcopy(self.data)
-            for key in ('observations', 'attempts', 'records', 'client_state'):
+            for key in ('observations', 'attempts', 'records', 'client_state', 'region_overrides'):
                 updated[key].pop(login_id, None)
             self._commit(updated)
             self.restored.discard(login_id)
@@ -536,7 +591,8 @@ class ActivityScheduler:
     def failure_count(self):
         period = self.period_key()
         with self.lock:
-            return sum(not self._done(a['id'], period) and
+            return sum(self._region_of(a)['applicable'] is not False
+                       and not self._done(a['id'], period) and
                        self.data['attempts'].get(a['id'], {}).get(period, {}).get('state') in
                        ('failed', 'ineligible', 'rate_limited', 'verification_required',
                         'login_required', 'uncertain') for a in self.accounts())
@@ -609,6 +665,14 @@ def make_register(spec, client_factory, *, folder, template, import_name):
         @blueprint.post(f"/api/{spec['id']}/settings")
         def settings():
             return jsonify(controller.scheduler.update_settings(request.get_json(silent=True)))
+
+        @blueprint.post(f"/api/{spec['id']}/region")
+        def region():
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict):
+                raise ActivityError('请提交账号及地区。', 'INVALID_REGION', 400)
+            return jsonify(controller.scheduler.set_region(
+                payload.get('id'), payload.get('province_code')))
 
         @blueprint.post(f"/api/{spec['id']}/refresh")
         def refresh():

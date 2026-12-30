@@ -36,10 +36,15 @@ class SavedLogin:
     credential_revision: int = 1
 
     def public(self):
+        profile = self.profile if isinstance(self.profile, dict) else {}
         return {'id': self.id, 'name': self.name, 'phone_masked': self.phone[:3] + '****' + self.phone[-4:],
                 'logged_in': self.status != 'login_required', 'created_at': self.created_at,
                 'status': self.status, 'checked_at': self.checked_at, 'message': self.message,
-                'credential_revision': self.credential_revision}
+                'credential_revision': self.credential_revision,
+                # Region codes only (no credential material): province-limited
+                # activities schedule by account home region.
+                'province_code': str(profile.get('provinceCode') or ''),
+                'city_code': str(profile.get('cityCode') or '')}
 
 
 class UnifiedLogins:
