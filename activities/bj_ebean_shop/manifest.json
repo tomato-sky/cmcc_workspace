@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "bj-ebean-shop",
+  "version": "1.0.0",
+  "title": "北京E豆小店",
+  "module": "activities.bj_ebean_shop.plugin",
+  "home": "/bj-ebean-shop",
+  "temporary": false,
+  "navigation": "main"
+}

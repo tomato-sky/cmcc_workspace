@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "bj-monthly-traffic",
+  "version": "1.0.0",
+  "title": "北京月月赢流量",
+  "module": "activities.bj_monthly_traffic.plugin",
+  "home": "/bj-monthly-traffic",
+  "temporary": false,
+  "navigation": "main"
+}

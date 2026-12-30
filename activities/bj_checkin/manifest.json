@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "bj-checkin",
+  "version": "1.0.0",
+  "title": "北京签到赢好礼",
+  "module": "activities.bj_checkin.plugin",
+  "home": "/bj-checkin",
+  "temporary": false,
+  "navigation": "main"
+}

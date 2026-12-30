@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "bj-lucky-dice",
+  "version": "1.0.0",
+  "title": "北京幸运摇色子",
+  "module": "activities.bj_lucky_dice.plugin",
+  "home": "/bj-lucky-dice",
+  "temporary": false,
+  "navigation": "main"
+}

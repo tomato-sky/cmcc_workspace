@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>北京周末转转乐 · 本地工具台</title><link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/portal.css"><link rel="stylesheet" href="/static/workspace.css">
+  <link rel="stylesheet" href="/activities/bj-weekend-wheel/static/bj-weekend-wheel.css">
+  <script src="/static/account-window.js" defer></script><script src="/static/workspace.js" defer></script>
+  <script src="/activities/bj-weekend-wheel/static/bj-weekend-wheel.js" defer></script>
+  <link rel="stylesheet" href="/static/mobile.css?v=mobile-1">
+  <script src="/static/mobile.js?v=mobile-1" defer></script>
+  {% include 'theme_head.html' %}
+</head>
+<body class="workspace-app" data-workspace="bj-weekend-wheel" data-activity="bj-weekend-wheel">
+<main class="portal-shell act-shell">
+  <section class="act-heading">
+    <div><div class="act-label"><span class="act-tag region">北京移动</span><span id="act-period">正在读取活动时间…</span></div>
+    <h1>北京周末转转乐</h1><p>北京周末转转乐：仅北京移动账号参与，地区不符自动跳过。</p></div>
+    <div class="act-actions"><button id="act-refresh" class="secondary" type="button">刷新</button>
+    <button id="act-configure" class="primary" type="button">自动设置</button></div>
+  </section>
+  <p id="act-note" class="act-note" role="status" hidden></p>
+  <p id="act-feedback" class="act-feedback" role="status" hidden></p>
+  <div class="workspace-account-layout">
+  {% with account_table="act-accounts" %}{% include "workspace_account_index.html" %}{% endwith %}
+  <div class="workspace-account-content">
+  <section class="act-panel" aria-label="北京周末转转乐账号情况">
+    <div class="act-toolbar"><div><h2>共享账号 <span id="act-total">—</span></h2>
+      <p>仅北京移动账号参与，地区不符自动跳过；归属地未确认时可在账号行手动选择地区。状态以官方接口回读为准。</p></div></div>
+    <div class="act-auto" id="act-auto-summary">正在读取自动设置…</div>
+    <div class="act-table-wrap"><table class="act-table" aria-label="北京周末转转乐进度">
+      <thead><tr><th scope="col">共享账号</th><th scope="col">本期状态</th><th scope="col">官方进度</th>
+      <th scope="col">最近结果 · 北京时间</th><th scope="col">操作</th></tr></thead>
+      <tbody id="act-accounts"><tr><td class="act-empty" colspan="5">正在读取各账号进度…</td></tr></tbody>
+    </table></div>
+    <div class="act-footer"><span id="act-sync">北京时间 · 自动刷新</span><span>默认开启，地区不符账号自动跳过</span></div>
+  </section>
+  <details class="act-rules"><summary>活动规则与说明</summary><div class="act-rules-body">仅限北京移动号码；任务与奖品以官方接口回读为准，邀请/订购类任务不代做。</div></details>
+  <p class="act-footnote">设置时间是当天开始时间；程序晚启动、账号恢复登录后，会核对官方进度并补做未完成的任务。</p>
+  </div>
+  </div>
+</main>
+<dialog id="act-settings" class="act-dialog"><form id="act-settings-form">
+  <h2>自动执行设置</h2><p class="sub">应用于所有北京移动有效账号，地区不符自动跳过，无需逐个选择。</p>
+  <label class="act-toggle"><span><strong>自动执行</strong><small>核对官方记录，已完成的不会重复提交。</small></span>
+    <input id="act-enabled" type="checkbox" role="switch"></label>
+  <div class="act-field"><label for="act-start-time">每日开始时间（北京时间）</label>
+    <input id="act-start-time" type="time" required></div>
+  <div id="act-extra"></div>
+  <div class="act-dialog-actions"><button class="secondary" type="button" data-act-close>取消</button>
+    <button class="primary" type="submit">保存设置</button></div>
+</form></dialog>
+</body>
+</html>

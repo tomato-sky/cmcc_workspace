@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "bj-weekend-wheel",
+  "version": "1.0.0",
+  "title": "北京周末转转乐",
+  "module": "activities.bj_weekend_wheel.plugin",
+  "home": "/bj-weekend-wheel",
+  "temporary": false,
+  "navigation": "main"
+}

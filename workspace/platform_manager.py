@@ -99,6 +99,12 @@ BUILTIN_CLEANUP = {
     'liaoning-draw': {'storage_keys': ('liaoning-draw',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:goldeneggs:1025093012',)},
     'henan-sign': {'storage_keys': ('henan-sign',), 'storage_prefixes': (), 'credential_scopes': ()},
     'zhengzhou-sign': {'storage_keys': ('zhengzhou-sign',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'bj-checkin': {'storage_keys': ('bj-checkin',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'bj-monthly-traffic': {'storage_keys': ('bj-monthly-traffic',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'bj-lucky-dice': {'storage_keys': ('bj-lucky-dice',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'bj-weekend-wheel': {'storage_keys': ('bj-weekend-wheel',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:turntable:1026091458',)},
+    'bj-traffic-more': {'storage_keys': ('bj-traffic-more',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'bj-ebean-shop': {'storage_keys': ('bj-ebean-shop',), 'storage_prefixes': (), 'credential_scopes': ()},
 }
 
 

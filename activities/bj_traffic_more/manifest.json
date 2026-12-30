@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "bj-traffic-more",
+  "version": "1.0.0",
+  "title": "北京流量越用越多",
+  "module": "activities.bj_traffic_more.plugin",
+  "home": "/bj-traffic-more",
+  "temporary": false,
+  "navigation": "main"
+}
