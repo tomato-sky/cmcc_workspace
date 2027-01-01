@@ -491,13 +491,21 @@ class ActivityScheduler:
                     self._record(login_id, period, 'completed' if observation.get('done') else keep,
                                  observation.get('summary') or '已更新官方进度。',
                                  code=old.get('code', ''), uncertain=bool(old.get('uncertain')),
-                                 submitted=bool(old.get('submitted')))
+                                 # submitted only rides along with a truly
+                                 # uncertain result; a definite failure's
+                                 # leftover submitted flag is healed here.
+                                 submitted=bool(old.get('uncertain')
+                                                and old.get('submitted')))
                     return
                 if observation.get('done') and not self.spec.get('repeatable'):
                     self._record(login_id, period, 'completed',
                                  observation.get('summary') or '本期已完成，奖品以官方记录为准。')
                     return
-                if old.get('uncertain') or old.get('submitted'):
+                # Only an uncertain outcome blocks resubmission. A leftover
+                # submitted flag with uncertain=False means the official
+                # side already gave a definite answer (e.g. an explicit
+                # failure), so retrying cannot double-spend anything.
+                if old.get('uncertain'):
                     self._record(login_id, period, 'uncertain',
                                  '上次提交结果待核实，本次仅查询，不重复提交。',
                                  uncertain=True, submitted=True)
@@ -519,8 +527,11 @@ class ActivityScheduler:
                         self._record(login_id, period, state, str(error), code=code,
                                      counted=kind != 'refresh' and state != 'waiting')
                         return
+                    # A definite official answer settles the submission:
+                    # clear submitted so the next run may retry instead of
+                    # being misread as an unresolved write forever.
                     self._record(login_id, period, state, str(error), code=code,
-                                 uncertain=uncertain, submitted=True)
+                                 uncertain=uncertain, submitted=uncertain)
                     if uncertain:
                         try:
                             reconciled = client.observe()
@@ -566,9 +577,10 @@ class ActivityScheduler:
             self._record(login_id, period,
                          'uncertain' if intent.get('uncertain') else state, str(error),
                          code=code, uncertain=bool(intent.get('uncertain')),
-                         submitted=bool(intent.get('submitted')),
+                         submitted=bool(intent.get('uncertain')
+                                        and intent.get('submitted')),
                          counted=automatic and state != 'waiting'
-                         and not intent.get('submitted'))
+                         and not intent.get('uncertain'))
         finally:
             with self.lock:
                 self.running.discard(login_id)
@@ -621,7 +633,8 @@ class ActivityScheduler:
                 attempt = self.data['attempts'].get(login_id, {}).get(period, {})
                 if not restored and attempt.get('blocked_date') == now.date().isoformat():
                     continue
-                if attempt.get('state') in ('completed', 'uncertain') or attempt.get('submitted'):
+                if attempt.get('state') in ('completed', 'uncertain') \
+                        or attempt.get('uncertain'):
                     continue
                 if attempt.get('count', 0) >= self.spec.get('max_attempts', 3):
                     continue

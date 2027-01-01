@@ -95,6 +95,59 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(client.performed, 1)
         row = scheduler.status()['accounts'][0]
         self.assertEqual(row['attempt']['state'], 'uncertain')
+        self.assertTrue(row['attempt']['uncertain'])
+        self.assertTrue(row['attempt']['submitted'])
+
+    def test_definite_failure_after_submit_clears_submitted_and_retries(self):
+        # 官方明确失败（如「插件不存在」）不是结果不确定：submitted 必须
+        # 清掉，下一次执行能正常提交，而不是被误报「待核实」永久挡住。
+        error = ActivityError('插件不存在', 'FAILED', 409)
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}, 'error': error})
+        scheduler.run('a1', 'action')
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'failed')
+        self.assertFalse(row['attempt']['uncertain'])
+        self.assertFalse(row['attempt']['submitted'])
+        client.behaviour.pop('error')
+        scheduler.run('a1', 'action')
+        self.assertEqual(client.performed, 2)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'completed')
+
+    def test_legacy_submitted_definite_failure_is_not_blocked(self):
+        # 旧版本留下的记录：submitted=True 但 uncertain=False、state=failed。
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}})
+        scheduler._record('a1', scheduler.period_key(), 'failed', '插件不存在',
+                          code='FAILED', submitted=True, counted=True)
+        scheduler.run('a1', 'action')
+        self.assertEqual(client.performed, 1)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'completed')
+        self.assertFalse(row['attempt']['submitted'])
+
+    def test_refresh_heals_legacy_submitted_flag(self):
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True, 'summary': '待做'}})
+        scheduler._record('a1', scheduler.period_key(), 'failed', '插件不存在',
+                          code='FAILED', submitted=True, counted=True)
+        scheduler.run('a1', 'refresh')
+        self.assertEqual(client.performed, 0)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'ready')
+        self.assertFalse(row['attempt']['uncertain'])
+        self.assertFalse(row['attempt']['submitted'])
+
+    def test_tick_retries_legacy_submitted_definite_failure(self):
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}})
+        scheduler.data['attempts']['a1'] = {scheduler.period_key(): {
+            'state': 'failed', 'message': '插件不存在', 'code': 'FAILED',
+            'uncertain': False, 'submitted': True, 'count': 1,
+            'finished_at': '2026-12-30T08:00:00+08:00'}}
+        scheduler.tick()
+        self.assertEqual(client.performed, 1)
 
     def test_ineligible_blocks_auto_for_the_day(self):
         scheduler, client = make_scheduler(
