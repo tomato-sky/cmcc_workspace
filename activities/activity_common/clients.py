@@ -577,12 +577,30 @@ class DiyActivityClient:
                 continue
             if 'task' in name.lower() or name in ('taskGroup', 'diyTask'):
                 task_components.append(str(element_id))
+        # A DIY page can carry several play methods (newcomer gift,
+        # sign-in, ...); only some are lotteries. Treating every
+        # componentId as a draw component sends lotterySafely to a
+        # non-lottery plugin, which the official side rejects with
+        # 「插件不存在」. Prefer plays that carry lottery logic or a
+        # lottery-flavoured name; fall back to all of them when no play
+        # gives either signal (unknown layouts, e.g. coupon pages).
+        # Task discovery keeps every component either way.
+        all_components = []
         for play in config['play_methods']:
             method = play.get('actPlayMethod') or {}
-            if method.get('componentId'):
-                lottery_components.append(str(method['componentId']))
-                if str(method['componentId']) not in task_components:
-                    task_components.append(str(method['componentId']))
+            if not method.get('componentId'):
+                continue
+            component = str(method['componentId'])
+            all_components.append(component)
+            if component not in task_components:
+                task_components.append(component)
+            name = str(method.get('name') or '')
+            if play.get('actLotteryLogicInfo') or any(
+                    word in name for word in
+                    ('抽奖', '转盘', '翻牌', '砸蛋', '金蛋', '摇一摇', '幸运')):
+                lottery_components.append(component)
+        if not lottery_components:
+            lottery_components = all_components
         self._components = (list(dict.fromkeys(task_components)),
                             list(dict.fromkeys(lottery_components)))
         return self._components
@@ -637,17 +655,48 @@ class DiyActivityClient:
             messages.append(f'已完成{done}个免费任务')
         _tasks, lottery = self._discover()
         if kind == 'draw' or (kind == 'action' and self.auto_draw):
+            post_form = set()
             for component in lottery:
                 data = self.session.diy_remain(component) or {}
                 remain = data.get('remain') if isinstance(data, dict) else None
                 for _ in range(min(remain or 0, 5)):
+                    body = ({'componentId': component,
+                             'activityId': self.activity_id}
+                            if component in post_form else None)
                     try:
-                        drawn = self.session.diy_draw(component, before_submit=before_submit)
+                        drawn = self.session.diy_draw(
+                            component, before_submit=before_submit, body=body)
                     except ActivityError as error:
                         if error.code == 'NOT_WON':
                             messages.append('抽奖未中奖，已停止')
                             break
-                        raise
+                        # 「插件不存在」 means the official side never ran
+                        # the draw (no chance spent), so it is safe to
+                        # retry once in the POST-body form some plugins
+                        # require, then to skip a component that is not
+                        # a lottery at all. Uncertain results are never
+                        # retried.
+                        if '插件不存在' not in str(error) or error.uncertain:
+                            raise
+                        if component in post_form:
+                            messages.append('已跳过一个非抽奖组件（官方提示插件不存在）')
+                            break
+                        try:
+                            drawn = self.session.diy_draw(
+                                component, before_submit=before_submit,
+                                body={'componentId': component,
+                                      'activityId': self.activity_id})
+                        except ActivityError as post_error:
+                            if post_error.code == 'NOT_WON':
+                                messages.append('抽奖未中奖，已停止')
+                                break
+                            if '插件不存在' in str(post_error) \
+                                    and not post_error.uncertain:
+                                messages.append(
+                                    '已跳过一个非抽奖组件（官方提示插件不存在）')
+                                break
+                            raise
+                        post_form.add(component)
                     rows_drawn = drawn if isinstance(drawn, list) else []
                     name = rows_drawn[0].get('prizeName') if rows_drawn and isinstance(rows_drawn[0], dict) else ''
                     if not name:
