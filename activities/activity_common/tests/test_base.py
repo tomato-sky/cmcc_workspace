@@ -6,7 +6,8 @@ import unittest
 
 from flask import Flask
 
-from activities.activity_common.base import ActivityError, ActivityScheduler
+from activities.activity_common.base import (
+    ActivityError, ActivityScheduler, UNCERTAIN_BLOCK_MESSAGE)
 from recharge.cmcc import SHANGHAI
 from workspace.feature_control import FeatureControl
 
@@ -147,6 +148,110 @@ class SchedulerTests(unittest.TestCase):
             'uncertain': False, 'submitted': True, 'count': 1,
             'finished_at': '2026-12-30T08:00:00+08:00'}}
         scheduler.tick()
+        self.assertEqual(client.performed, 1)
+
+    def _seed_poisoned(self, scheduler, *middle):
+        # Old-version chain: a definite failure kept submitted=True, the
+        # next click was blocked and rewritten as a true uncertain.
+        period = scheduler.period_key()
+        scheduler._record('a1', period, 'running', '已提交，正在接收官方结果。',
+                          submitted=True, uncertain=True, counted=True)
+        scheduler._record('a1', period, 'failed', '插件不存在',
+                          code='FAILED', submitted=True)
+        for state, message, code in middle:
+            scheduler._record('a1', period, state, message, code=code,
+                              uncertain=True, submitted=True)
+        scheduler._record('a1', period, 'uncertain', UNCERTAIN_BLOCK_MESSAGE,
+                          uncertain=True, submitted=True)
+        return period
+
+    def test_poisoned_uncertain_heals_and_submits_on_same_click(self):
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}})
+        self._seed_poisoned(scheduler)
+        scheduler.run('a1', 'action')
+        self.assertEqual(client.performed, 1)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'completed')
+        self.assertFalse(row['attempt']['uncertain'])
+        self.assertFalse(row['attempt']['submitted'])
+        messages = [entry['message'] for entry in row['records']]
+        # History is kept, with the heal explained in the log.
+        self.assertIn('插件不存在', messages)
+        self.assertIn(UNCERTAIN_BLOCK_MESSAGE, messages)
+        self.assertTrue(any(message.startswith('已自愈') for message in messages))
+
+    def test_poisoned_uncertain_heals_on_refresh_and_tick(self):
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True, 'summary': '待做'}})
+        self._seed_poisoned(scheduler)
+        # A refresh while poisoned only carries the flag over (empty
+        # code); it must not make the chain unprovable.
+        scheduler._record('a1', scheduler.period_key(), 'uncertain', '待做',
+                          uncertain=True, submitted=True)
+        scheduler.run('a1', 'refresh')
+        self.assertEqual(client.performed, 0)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'ready')
+        self.assertFalse(row['attempt']['uncertain'])
+        self.assertFalse(row['attempt']['submitted'])
+
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}})
+        self._seed_poisoned(scheduler)
+        scheduler.tick()
+        self.assertEqual(client.performed, 1)
+
+    def test_genuine_uncertain_after_failure_never_heals(self):
+        # Mixed history: definite failure, then a real uncertain result.
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}})
+        self._seed_poisoned(
+            scheduler, ('uncertain', '请求中断', 'RESULT_UNCERTAIN'))
+        scheduler.run('a1', 'action')
+        scheduler.tick()
+        self.assertEqual(client.performed, 0)
+        row = scheduler.status()['accounts'][0]
+        self.assertEqual(row['attempt']['state'], 'uncertain')
+        self.assertTrue(row['attempt']['uncertain'])
+        self.assertTrue(row['attempt']['submitted'])
+
+    def test_unprovable_uncertain_history_never_heals(self):
+        # No history at all, block record without a definite failure,
+        # and a running intent left unresolved after the failure.
+        for seed in ('none', 'block-only', 'running-tail'):
+            with self.subTest(seed=seed):
+                scheduler, client = make_scheduler(
+                    {'observation': {'done': False, 'eligible': True}})
+                period = scheduler.period_key()
+                if seed == 'none':
+                    scheduler.data['attempts']['a1'] = {period: {
+                        'state': 'uncertain', 'message': UNCERTAIN_BLOCK_MESSAGE,
+                        'code': '', 'uncertain': True, 'submitted': True,
+                        'count': 1}}
+                elif seed == 'block-only':
+                    scheduler._record('a1', period, 'uncertain',
+                                      UNCERTAIN_BLOCK_MESSAGE,
+                                      uncertain=True, submitted=True)
+                else:
+                    self._seed_poisoned(
+                        scheduler,
+                        ('running', '已提交，正在接收官方结果。', ''))
+                scheduler.run('a1', 'action')
+                self.assertEqual(client.performed, 0)
+                row = scheduler.status()['accounts'][0]
+                self.assertTrue(row['attempt']['uncertain'])
+
+    def test_previous_period_uncertain_does_not_block_heal(self):
+        # Records have no period field; the window is cut by timestamp,
+        # so last period's genuine uncertain cannot poison this period.
+        scheduler, client = make_scheduler(
+            {'observation': {'done': False, 'eligible': True}})
+        scheduler.data['records']['a1'] = [{
+            'at': '2026-12-29T09:00:00+08:00', 'state': 'uncertain',
+            'message': '请求中断', 'code': 'RESULT_UNCERTAIN'}]
+        self._seed_poisoned(scheduler)
+        scheduler.run('a1', 'action')
         self.assertEqual(client.performed, 1)
 
     def test_ineligible_blocks_auto_for_the_day(self):

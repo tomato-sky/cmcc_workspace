@@ -20,7 +20,7 @@ logins catch up after checking official progress, and confirmed prizes are
 recorded into the cross-activity ledger + notify event stream.
 """
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 import logging
 import re
 from threading import Event, RLock, Thread
@@ -40,6 +40,13 @@ class ActivityError(Exception):
     def __init__(self, message, code='ACTIVITY_ERROR', status=502, *, uncertain=False):
         super().__init__(message)
         self.code, self.status, self.uncertain = code, status, uncertain
+
+
+# Written when an uncertain outcome blocks resubmission. Records carry no
+# period/uncertain fields, so this fixed text plus an empty code is how a
+# later self-heal tells a block record from a genuine uncertain result
+# (which always records the official/network error code).
+UNCERTAIN_BLOCK_MESSAGE = '上次提交结果待核实，本次仅查询，不重复提交。'
 
 
 def mask_text(value):
@@ -376,6 +383,60 @@ class ActivityScheduler:
                 except Exception:
                     logging.getLogger(__name__).exception('推送事件记录失败')
 
+    def _heal_poisoned_uncertain(self, login_id, period):
+        """Undo an uncertain flag the old ``uncertain or submitted`` block
+        wrote over a definite failure, proven from this period's records.
+
+        Records are per login (no period field), so the period window is
+        cut by timestamp. Heal only when every link is provable: the
+        attempt is uncertain with no error code (the block record clears
+        it), no record in the window is a genuine uncertain result
+        (state uncertain with an official/network code), and after the
+        last definite failure there are only empty-code uncertain
+        records (block records and refresh carry-overs), at least one
+        of them the fixed block text. A running intent after that
+        failure, any other state, missing/truncated history, or an
+        unreadable timestamp all keep the block: when in doubt, the
+        uncertain outcome is still never replayed.
+        """
+        with self.lock:
+            attempt = self.data['attempts'].get(login_id, {}).get(period, {})
+            if attempt.get('state') != 'uncertain' \
+                    or not attempt.get('uncertain') or attempt.get('code'):
+                return False
+            start = datetime.combine(
+                date.fromisoformat(period.removeprefix('week:')),
+                time.min, tzinfo=SHANGHAI)
+            entries = []
+            for entry in self.data['records'].get(login_id, []):
+                if not isinstance(entry, dict):
+                    return False
+                try:
+                    at = datetime.fromisoformat(str(entry.get('at', '')))
+                except ValueError:
+                    return False
+                if at.tzinfo is None:
+                    at = at.replace(tzinfo=SHANGHAI)
+                if at >= start:
+                    entries.append(entry)
+            if any(entry.get('state') == 'uncertain' and entry.get('code')
+                   for entry in entries):
+                return False
+            failed = [index for index, entry in enumerate(entries)
+                      if entry.get('state') == 'failed']
+            if not failed:
+                return False
+            tail = entries[failed[-1] + 1:]
+            if not tail or any(entry.get('state') != 'uncertain'
+                               or entry.get('code') for entry in tail) \
+                    or not any(entry.get('message') == UNCERTAIN_BLOCK_MESSAGE
+                               for entry in tail):
+                return False
+        self._record(login_id, period, 'ready',
+                     '已自愈：上次为明确失败被旧版误标待核实，已解除拦截。',
+                     uncertain=False, submitted=False)
+        return True
+
     # -- execution --------------------------------------------------------------
     def run(self, login_id, kind='refresh', payload=None):
         kinds = {'refresh', *self.spec.get('actions', {})}
@@ -467,6 +528,12 @@ class ActivityScheduler:
             with self.lock:
                 old = deepcopy(self.data['attempts'].get(login_id, {}).get(period, {}))
                 settings = dict(self.data['settings'])
+            # Heal before the block check so the same click (draw or
+            # refresh) that proves the poisoned chain also proceeds.
+            if self._heal_poisoned_uncertain(login_id, period):
+                with self.lock:
+                    old = deepcopy(
+                        self.data['attempts'].get(login_id, {}).get(period, {}))
             if kind in ('automatic', 'restored'):
                 restored = kind == 'restored'
                 kind = self.spec.get('auto_kind', 'action')
@@ -507,7 +574,7 @@ class ActivityScheduler:
                 # failure), so retrying cannot double-spend anything.
                 if old.get('uncertain'):
                     self._record(login_id, period, 'uncertain',
-                                 '上次提交结果待核实，本次仅查询，不重复提交。',
+                                 UNCERTAIN_BLOCK_MESSAGE,
                                  uncertain=True, submitted=True)
                     return
                 submitted = []
@@ -625,6 +692,10 @@ class ActivityScheduler:
                 continue
             if not self._credential_configured(login_id):
                 continue
+            # A poisoned uncertain record must not block automatic
+            # catch-up for the rest of the period either; healing is a
+            # local record fix and sends nothing to the official side.
+            self._heal_poisoned_uncertain(login_id, period)
             with self.lock:
                 restored = login_id in self.restored or previous.get(login_id) not in (None, 'active')
                 self.restored.discard(login_id)
