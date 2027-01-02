@@ -59,14 +59,14 @@ class FakeClient:
         return {'done': True, 'message': '完成', 'prizes': [{'name': '2元话费券'}]}
 
 
-def make_scheduler(behaviour, storage=None):
+def make_scheduler(behaviour, storage=None, spec=None, moment=None):
     client = FakeClient(behaviour)
     scheduler = ActivityScheduler(
-        SPEC, lambda _id: {'phone': '18500002237', 'cookie': 'JSESSIONID=x'},
+        spec or SPEC, lambda _id: {'phone': '18500002237', 'cookie': 'JSESSIONID=x'},
         lambda: [{'id': 'a1', 'name': '号1', 'phone_masked': '185****2237',
                   'status': 'active'}],
         storage=storage or MemoryStorage(), client_factory=lambda _ctx: client,
-        now=lambda: datetime(2026, 12, 30, 9, 0, tzinfo=SHANGHAI),
+        now=lambda: moment or datetime(2026, 12, 30, 9, 0, tzinfo=SHANGHAI),
         executor=InlineExecutor())
     return scheduler, client
 
@@ -149,6 +149,44 @@ class SchedulerTests(unittest.TestCase):
             'finished_at': '2026-12-30T08:00:00+08:00'}}
         scheduler.tick()
         self.assertEqual(client.performed, 1)
+
+
+    def test_second_run_window_reopens_completed_period_once(self):
+        # Saturday-noon draw: morning completion must not block the
+        # noon window, and the noon finish must not loop.
+        spec = {**SPEC, 'repeatable': True,
+                'second_run': {'weekdays': (5,), 'time': '12:00',
+                               'setting': 'auto_redeem'},
+                'extra_settings': {'auto_redeem': ('bool', True, '自动抽奖')}}
+        saturday_noon = datetime(2027, 1, 2, 12, 1, tzinfo=SHANGHAI)
+        scheduler, client = make_scheduler(
+            {'observation': {'done': True, 'eligible': True}},
+            spec=spec, moment=saturday_noon)
+        period = scheduler.period_key()
+        scheduler.data['attempts']['a1'] = {period: {
+            'state': 'completed', 'count': 1,
+            'finished_at': '2027-01-02T08:06:00+08:00'}}
+        scheduler.tick()
+        self.assertEqual(client.performed, 1)
+        # Finished inside the window now: no second reopening.
+        scheduler.tick()
+        self.assertEqual(client.performed, 1)
+
+    def test_second_run_window_respects_gate_and_weekday(self):
+        spec = {**SPEC, 'repeatable': True,
+                'second_run': {'weekdays': (5,), 'time': '12:00',
+                               'setting': 'auto_redeem'},
+                'extra_settings': {'auto_redeem': ('bool', False, '自动抽奖')}}
+        for moment in (datetime(2027, 1, 2, 12, 1, tzinfo=SHANGHAI),
+                       datetime(2027, 1, 3, 12, 1, tzinfo=SHANGHAI)):
+            scheduler, client = make_scheduler(
+                {'observation': {'done': True, 'eligible': True}},
+                spec=spec, moment=moment)
+            scheduler.data['attempts']['a1'] = {scheduler.period_key(): {
+                'state': 'completed', 'count': 1,
+                'finished_at': moment.replace(hour=8).isoformat()}}
+            scheduler.tick()
+            self.assertEqual(client.performed, 0)
 
     def _seed_poisoned(self, scheduler, *middle):
         # Old-version chain: a definite failure kept submitted=True, the

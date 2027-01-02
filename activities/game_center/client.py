@@ -21,6 +21,10 @@ SPEC = {
     'id': 'game-center', 'title': '周六游戏中心', 'period': 'day', 'auto_kind': 'action',
     'actions': {'action': '打卡+代币任务', 'draw': '游戏币抽奖', 'seckill': '周六秒杀场'},
     'default_enabled': True, 'start_time': '08:05', 'repeatable': True,
+    # Morning run completes clock-in/tasks and marks the day completed;
+    # without this window the Saturday-noon auto draw would never fire.
+    'second_run': {'weekdays': (5,), 'time': '12:00', 'setting': 'auto_draw'},
+    'max_attempts': 4,
     'start_at': None, 'end_at': None,
     'note': '抽奖10游戏币/次，仅周六12:00后自动抽，未中即停；周六10/12/14点另有秒杀场（10币/次，手动参与）；游戏币31天周期清零。',
     'extra_settings': {'auto_draw': ('bool', True, '周六12:00后自动抽奖'),

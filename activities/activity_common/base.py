@@ -654,6 +654,31 @@ class ActivityScheduler:
             self.wake.set()
 
     # -- scheduling ---------------------------------------------------------------
+    def _second_run_due(self, attempt, settings, now):
+        """A later same-day window (e.g. Saturday-noon draw) reopens a
+        period the morning run already completed. Due only when the
+        last finish predates today's window, so the window run itself
+        (finished at/after the window) never loops."""
+        second = self.spec.get('second_run')
+        if not second or now.weekday() not in second.get('weekdays', ()):
+            return False
+        gate = second.get('setting')
+        if gate and not settings.get(gate):
+            return False
+        hour, minute = (int(part) for part in second['time'].split(':'))
+        window = now.replace(hour=hour, minute=minute, second=0,
+                             microsecond=0)
+        if now < window:
+            return False
+        try:
+            finished = datetime.fromisoformat(
+                str(attempt.get('finished_at', '')))
+        except ValueError:
+            return False
+        if finished.tzinfo is None:
+            finished = finished.replace(tzinfo=SHANGHAI)
+        return finished < window
+
     def tick(self):
         now = self.now()
         if self.quit.is_set() or self.load_error or accounts_load_error(self.accounts) \
@@ -704,8 +729,11 @@ class ActivityScheduler:
                 attempt = self.data['attempts'].get(login_id, {}).get(period, {})
                 if not restored and attempt.get('blocked_date') == now.date().isoformat():
                     continue
-                if attempt.get('state') in ('completed', 'uncertain') \
+                if attempt.get('state') == 'uncertain' \
                         or attempt.get('uncertain'):
+                    continue
+                if attempt.get('state') == 'completed' and not \
+                        self._second_run_due(attempt, settings, now):
                     continue
                 if attempt.get('count', 0) >= self.spec.get('max_attempts', 3):
                     continue
