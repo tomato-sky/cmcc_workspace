@@ -1,4 +1,4 @@
-"""Discoverable 转盘抽奖·湖南专属 activity routes."""
+"""Discoverable 幸运转转转·湖南专属 activity routes."""
 from activities.activity_common.base import make_register
 from .client import SPEC, make_client
 

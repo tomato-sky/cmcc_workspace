@@ -1,7 +1,8 @@
-"""转盘抽奖·湖南专属（湖南移动限定，奖品为话费券）.
+"""幸运转转转·湖南专属（湖南移动限定，奖品为话费券）.
 
-2027-01-02 公开渠道核查：按「湖南专属 + 转盘抽奖 + 话费券」未查到
-该活动的官方名称、入口链接、DIY activityId 或省公司 H5 域名；本地
+2027-01-02 公开渠道核查：用户确认活动名「幸运转转转」，入口在
+中国移动 APP 首页（湖南专属，奖品话费券）；但公开渠道未查到
+入口链接、DIY activityId 或省公司 H5 域名；本地
 参考资料（cmcc-compare）亦无湖南转盘协议。此前 LINUX DO 的湖南
 流量券帖（2套*7张流量券）经用户纠正与本活动无关，不作为依据。
 因此入口做成设置项：填入官方活动页链接后，按官方 DIY 页面配置
@@ -15,7 +16,7 @@
 from activities.activity_common.clients import ConfigurableDiyClient
 
 SPEC = {
-    'id': 'hn-wheel', 'title': '转盘抽奖·湖南专属', 'period': 'day',
+    'id': 'hn-wheel', 'title': '幸运转转转·湖南专属', 'period': 'day',
     'auto_kind': 'action',
     'actions': {'action': '做任务+转盘抽奖', 'draw': '转盘抽奖'},
     'default_enabled': False, 'start_time': '08:20', 'repeatable': True,
