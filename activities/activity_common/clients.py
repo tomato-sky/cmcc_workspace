@@ -1000,11 +1000,22 @@ class QwhdLotteryClient:
     /task/list and finish via /task/finish/{id}; chances are read from
     /redeem/getUserChance and /lottery/remain, and spent through
     /lottery/lotterySafely. Paid/invite/order tasks are never finished.
+
+    Turntable pages may not expose /task/list or /redeem/getUserChance
+    and use POST /lottery/remain + GET /lottery/lotterySafely instead;
+    those opt in via tolerant_tasks/remain_method/draw_method, leaving
+    the golden-eggs/flip-card defaults untouched. With tolerant_tasks
+    the two optional reads degrade to no tasks/no chance and remain is
+    authoritative (a dead session still surfaces from remain).
     """
 
-    def __init__(self, context, *, entry, scope):
+    def __init__(self, context, *, entry, scope, tolerant_tasks=False,
+                 remain_method='GET', draw_method='POST'):
         self.context = context
         self.session = QwhdSession(context, entry=entry, scope=scope)
+        self.tolerant_tasks = tolerant_tasks
+        self.remain_method = remain_method
+        self.draw_method = draw_method
         self._state = None
 
     def connect(self):
@@ -1014,19 +1025,31 @@ class QwhdLotteryClient:
     def _count(data):
         if isinstance(data, (int, float)):
             return int(data)
+        if isinstance(data, str) and data.strip().isdigit():
+            return int(data)
         if isinstance(data, dict):
             for key in ('chance', 'remain', 'remainTimes', 'count', 'num',
                         'userChance', 'lotteryChance'):
-                if isinstance(data.get(key), (int, float)):
-                    return int(data[key])
+                value = QwhdLotteryClient._count(data.get(key))
+                if value is not None:
+                    return value
         return None
 
+    def _optional(self, path):
+        try:
+            return self.session.call(path)
+        except ActivityError:
+            if not self.tolerant_tasks:
+                raise
+            return None
+
     def _load(self):
-        tasks = self.session.call('/task/list') or []
+        tasks = self._optional('/task/list') or []
         if isinstance(tasks, dict):
             tasks = tasks.get('list') or tasks.get('tasks') or []
-        chance = self._count(self.session.call('/redeem/getUserChance'))
-        remain = self._count(self.session.call('/lottery/remain'))
+        chance = self._count(self._optional('/redeem/getUserChance'))
+        remain = self._count(self.session.call(
+            '/lottery/remain', method=self.remain_method))
         self._state = {'tasks': [t for t in tasks if isinstance(t, dict)],
                        'chance': chance, 'remain': remain}
         return self._state
@@ -1060,7 +1083,7 @@ class QwhdLotteryClient:
                 break
             try:
                 data = self.session.call('/lottery/lotterySafely',
-                                         method='POST', write=True,
+                                         method=self.draw_method, write=True,
                                          before_submit=before_submit)
             except ActivityError as error:
                 if error.code == 'NOT_WON' or '未中' in str(error):

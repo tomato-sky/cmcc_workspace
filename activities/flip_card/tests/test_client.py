@@ -21,6 +21,7 @@ class T(unittest.TestCase):
     def test_finish_free_and_draw(self):
         c=QwhdLotteryClient.__new__(QwhdLotteryClient)
         c.context=Ctx(); c.session=FakeSession(); c._state=None
+        c.tolerant_tasks=False; c.remain_method='GET'; c.draw_method='POST'
         result=c.perform('action',{},lambda:None)
         self.assertTrue(result['done'])
         self.assertEqual(result['prizes'][0]['name'],'流量券')

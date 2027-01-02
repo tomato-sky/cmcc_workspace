@@ -115,7 +115,7 @@ BUILTIN_CLEANUP = {
     'coupon-39': {'storage_keys': ('coupon-39',), 'storage_prefixes': (), 'credential_scopes': ()},
     'wuyou-signin': {'storage_keys': ('wuyou-signin',), 'storage_prefixes': (), 'credential_scopes': ()},
     'jx-netage-pet': {'storage_keys': ('jx-netage-pet',), 'storage_prefixes': (), 'credential_scopes': ()},
-    'hn-wheel': {'storage_keys': ('hn-wheel',), 'storage_prefixes': (), 'credential_scopes': ()},
+    'hn-wheel': {'storage_keys': ('hn-wheel',), 'storage_prefixes': (), 'credential_scopes': ('qwhdhub:turntable:1026122929',)},
 }
 
 
